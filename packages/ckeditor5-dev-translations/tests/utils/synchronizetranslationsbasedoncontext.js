@@ -8,6 +8,7 @@ import os from 'node:os';
 import upath from 'upath';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import createMissingPackageTranslations from '../../lib/utils/createmissingpackagetranslations.js';
+import moveTranslationsBetweenPackages from '../../lib/utils/movetranslationsbetweenpackages.js';
 import synchronizeTranslationsBasedOnContext from '../../lib/utils/synchronizetranslationsbasedoncontext.js';
 import { serializeTranslationFile } from '../../lib/utils/translationfile.js';
 
@@ -17,12 +18,17 @@ describe( 'synchronizeTranslationsBasedOnContext()', () => {
 	let packagePath;
 	let emptyPackagePath;
 	let coreRootPath;
+	let rootPath;
 
 	beforeEach( () => {
 		vi.mocked( createMissingPackageTranslations ).mockReturnValue( [] );
 	} );
 
 	afterEach( () => {
+		if ( rootPath ) {
+			fs.rmSync( rootPath, { recursive: true, force: true } );
+		}
+
 		if ( packagePath ) {
 			fs.rmSync( packagePath, { recursive: true, force: true } );
 		}
@@ -399,6 +405,64 @@ describe( 'synchronizeTranslationsBasedOnContext()', () => {
 		await synchronizeTranslationsBasedOnContext( options );
 
 		expect( fs.readFileSync( upath.join( translationsPath, 'pl.ts' ), 'utf-8' ) ).toBe( editedFile );
+	} );
+
+	it( 'keeps a translation that moved out of a package and back in the same process', async () => {
+		rootPath = fs.mkdtempSync( upath.join( os.tmpdir(), 'ckeditor5-move-' ) );
+		const source = upath.join( rootPath, 'ckeditor5-source' );
+		const destination = upath.join( rootPath, 'ckeditor5-destination' );
+		const sourceContext = {
+			packagePath: source,
+			contextFilePath: upath.join( source, 'lang', 'contexts.json' ),
+			contextContent: { Stay: 'Keep this.', Move: 'Move this.' }
+		};
+		const destinationContext = {
+			packagePath: destination,
+			contextFilePath: upath.join( destination, 'lang', 'contexts.json' ),
+			contextContent: { Existing: 'Existing.' }
+		};
+		const packageContexts = [ sourceContext, destinationContext ];
+		const sourceFilePath = upath.join( source, 'lang', 'translations', 'pl.ts' );
+		const write = ( packageContext, language, dictionary ) => {
+			const translationsPath = upath.join( packageContext.packagePath, 'lang', 'translations' );
+
+			fs.mkdirSync( translationsPath, { recursive: true } );
+			fs.writeFileSync( upath.join( translationsPath, `${ language }.ts` ), serializeTranslationFile( {
+				language,
+				dictionary,
+				contexts: packageContext.contextContent,
+				skipLicenseHeader: true
+			} ) );
+		};
+
+		write( sourceContext, 'en', { Stay: 'Stay', Move: 'Move' } );
+		write( sourceContext, 'pl', { Stay: 'Zostań', Move: 'Przenieś' } );
+		write( destinationContext, 'en', { Existing: 'Existing' } );
+		write( destinationContext, 'pl', { Existing: 'Istniejące' } );
+		const originalFile = fs.readFileSync( sourceFilePath, 'utf-8' );
+
+		await moveTranslationsBetweenPackages( {
+			packageContexts,
+			config: [ { source, destination, messageId: 'Move' } ]
+		} );
+		await moveTranslationsBetweenPackages( {
+			packageContexts,
+			config: [ { source: destination, destination: source, messageId: 'Move' } ]
+		} );
+
+		expect( fs.readFileSync( sourceFilePath, 'utf-8' ) ).toBe( originalFile );
+
+		await synchronizeTranslationsBasedOnContext( {
+			packageContexts,
+			sourceMessages: [
+				{ id: 'Stay', string: 'Stay' },
+				{ id: 'Move', string: 'Move' },
+				{ id: 'Existing', string: 'Existing' }
+			],
+			skipLicenseHeader: true
+		} );
+
+		expect( fs.readFileSync( sourceFilePath, 'utf-8' ) ).toBe( originalFile );
 	} );
 
 	it( 'removes the entries of a package without contexts', async () => {

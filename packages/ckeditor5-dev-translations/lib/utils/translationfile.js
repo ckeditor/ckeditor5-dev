@@ -38,7 +38,8 @@ export async function readTranslationFile( filePath ) {
 	const language = languages[ 0 ];
 	const { dictionary, getPluralForm } = translations[ language ];
 
-	return { language, dictionary, getPluralForm, preamble, translationsTypeImportSource };
+	// A later read of the same content gets the same cached module. Thus, each read returns its own copy of the dictionary.
+	return { language, dictionary: structuredClone( dictionary ), getPluralForm, preamble, translationsTypeImportSource };
 }
 
 /**

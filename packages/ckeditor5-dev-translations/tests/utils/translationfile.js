@@ -53,6 +53,25 @@ describe( 'translation file utilities', () => {
 		expect( ( await readTranslationFile( filePath ) ).dictionary ).toEqual( { Message: 'Komunikat' } );
 	} );
 
+	it( 'returns a dictionary that a caller can change without changing later reads', async () => {
+		filePath = upath.join( fs.mkdtempSync( upath.join( os.tmpdir(), 'cke5-translation-file-' ) ), 'pl.ts' );
+		fs.writeFileSync( filePath, serializeTranslationFile( {
+			language: 'pl',
+			dictionary: { Message: 'Wiadomość', Plural: [ 'jeden', 'dwa', 'pięć' ] },
+			contexts: { Message: 'A message.', Plural: 'A plural message.' }
+		} ) );
+
+		const { dictionary } = await readTranslationFile( filePath );
+
+		delete dictionary.Message;
+		dictionary.Plural[ 0 ] = '';
+
+		expect( ( await readTranslationFile( filePath ) ).dictionary ).toEqual( {
+			Message: 'Wiadomość',
+			Plural: [ 'jeden', 'dwa', 'pięć' ]
+		} );
+	} );
+
 	it( 'serializes a custom translations type import source', () => {
 		const content = serializeTranslationFile( {
 			language: 'en',
