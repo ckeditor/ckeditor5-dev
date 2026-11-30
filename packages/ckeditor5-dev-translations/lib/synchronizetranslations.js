@@ -72,6 +72,9 @@ export default async function synchronizeTranslations( options ) {
 			log.error( `   - ${ error }` );
 		}
 
+		// The logger writes to stdout. When stdout is a pipe, `process.exit()` can discard the writes that are still queued.
+		await new Promise( resolve => process.stdout.write( '', resolve ) );
+
 		process.exit( 1 );
 	}
 

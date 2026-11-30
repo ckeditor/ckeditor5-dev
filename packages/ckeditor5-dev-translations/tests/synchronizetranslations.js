@@ -120,6 +120,31 @@ describe( 'synchronizeTranslations()', () => {
 		expect( process.exit ).toHaveBeenCalledWith( 1 );
 	} );
 
+	it( 'should wait until the errors are written before it exits', async () => {
+		let flushOutput;
+
+		vi.spyOn( process.stdout, 'write' ).mockImplementation( ( chunk, callback ) => {
+			flushOutput = callback;
+
+			return true;
+		} );
+		vi.mocked( getSourceMessages ).mockImplementation( ( { onErrorCallback } ) => {
+			onErrorCallback( 'Example error when loading messages from source files.' );
+
+			return [];
+		} );
+
+		const synchronization = synchronizeTranslations( defaultOptions );
+
+		await vi.waitFor( () => expect( flushOutput ).toBeTypeOf( 'function' ) );
+		expect( process.exit ).not.toHaveBeenCalled();
+
+		flushOutput();
+		await synchronization;
+
+		expect( process.exit ).toHaveBeenCalledWith( 1 );
+	} );
+
 	it( 'should synchronize translations files', async () => {
 		await synchronizeTranslations( defaultOptions );
 

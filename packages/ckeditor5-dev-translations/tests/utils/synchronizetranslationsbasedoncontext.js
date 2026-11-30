@@ -372,4 +372,70 @@ describe( 'synchronizeTranslationsBasedOnContext()', () => {
 		expect( result.outdatedFilePaths ).toEqual( [] );
 		expect( fs.readFileSync( upath.join( translationsPath, 'pl.ts' ), 'utf-8' ) ).toBe( originalFile );
 	} );
+
+	it( 'keeps a translation that changed after a dry run in the same process', async () => {
+		packagePath = fs.mkdtempSync( upath.join( os.tmpdir(), 'ckeditor5-foo-' ) );
+		const translationsPath = upath.join( packagePath, 'lang', 'translations' );
+		const contexts = { Message: 'Message context.' };
+		const options = {
+			packageContexts: [ { packagePath, contextContent: contexts } ],
+			sourceMessages: [ { id: 'Message', string: 'Message' } ],
+			skipLicenseHeader: true
+		};
+		const write = ( language, dictionary ) => {
+			const content = serializeTranslationFile( { language, dictionary, contexts, skipLicenseHeader: true } );
+
+			fs.writeFileSync( upath.join( translationsPath, `${ language }.ts` ), content );
+
+			return content;
+		};
+
+		fs.mkdirSync( translationsPath, { recursive: true } );
+		write( 'en', { Message: 'Message' } );
+		write( 'pl', { Message: 'Wiadomość' } );
+
+		await synchronizeTranslationsBasedOnContext( { ...options, dryRun: true } );
+		const editedFile = write( 'pl', { Message: 'Komunikat' } );
+		await synchronizeTranslationsBasedOnContext( options );
+
+		expect( fs.readFileSync( upath.join( translationsPath, 'pl.ts' ), 'utf-8' ) ).toBe( editedFile );
+	} );
+
+	it( 'removes the entries of a package without contexts', async () => {
+		packagePath = fs.mkdtempSync( upath.join( os.tmpdir(), 'ckeditor5-foo-' ) );
+		const translationsPath = upath.join( packagePath, 'lang', 'translations' );
+		const options = {
+			packageContexts: [ { packagePath, contextContent: {} } ],
+			sourceMessages: [],
+			skipLicenseHeader: true
+		};
+
+		fs.mkdirSync( translationsPath, { recursive: true } );
+
+		for ( const [ language, value ] of [ [ 'en', 'Removed' ], [ 'pl', 'Usunięty' ] ] ) {
+			fs.writeFileSync( upath.join( translationsPath, `${ language }.ts` ), serializeTranslationFile( {
+				language,
+				dictionary: { Removed: value },
+				contexts: { Removed: 'A removed message.' },
+				skipLicenseHeader: true
+			} ) );
+		}
+
+		const dryRunResult = await synchronizeTranslationsBasedOnContext( { ...options, dryRun: true } );
+
+		expect( dryRunResult.outdatedFilePaths ).toEqual( [
+			upath.join( translationsPath, 'en.ts' ),
+			upath.join( translationsPath, 'pl.ts' )
+		] );
+
+		await synchronizeTranslationsBasedOnContext( options );
+
+		expect( createMissingPackageTranslations ).not.toHaveBeenCalled();
+		expect( fs.readFileSync( upath.join( translationsPath, 'pl.ts' ), 'utf-8' ) ).toBe( serializeTranslationFile( {
+			language: 'pl',
+			dictionary: {},
+			contexts: {},
+			skipLicenseHeader: true
+		} ) );
+	} );
 } );

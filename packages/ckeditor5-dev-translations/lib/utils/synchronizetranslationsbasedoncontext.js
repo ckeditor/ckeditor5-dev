@@ -37,18 +37,17 @@ export default async function synchronizeTranslationsBasedOnContext( {
 	const outdatedFilePaths = [];
 
 	for ( const { packagePath, contextContent } of packageContexts ) {
-		if ( Object.keys( contextContent ).length === 0 ) {
-			continue;
+		// A package without contexts gets no new translation files, but its existing files lose their obsolete entries.
+		if ( Object.keys( contextContent ).length ) {
+			missingFilePaths.push( ...createMissingPackageTranslations( {
+				packagePath,
+				contexts: contextContent,
+				corePackagePath,
+				skipLicenseHeader,
+				translationsTypeImportSource,
+				dryRun
+			} ) );
 		}
-
-		missingFilePaths.push( ...createMissingPackageTranslations( {
-			packagePath,
-			contexts: contextContent,
-			corePackagePath,
-			skipLicenseHeader,
-			translationsTypeImportSource,
-			dryRun
-		} ) );
 
 		const sourceMessagesForPackage = Object.keys( contextContent )
 			.map( messageId => sourceMessages.find( message => message.id === messageId ) )
@@ -56,7 +55,7 @@ export default async function synchronizeTranslationsBasedOnContext( {
 		const translationFilePaths = glob.sync( upath.join( packagePath, TRANSLATION_FILES_PATH, '*.ts' ) ).sort();
 		const englishTranslationFilePath = translationFilePaths.find( filePath => filePath.endsWith( 'en.ts' ) );
 
-		// In the dry run, the English file can be missing. The synchronization would create it with an empty dictionary.
+		// The English file is missing in the dry run for a new package, and in a package without contexts. Use an empty dictionary.
 		const { dictionary: englishTranslations } = englishTranslationFilePath ?
 			await readTranslationFile( englishTranslationFilePath ) :
 			{ dictionary: {} };

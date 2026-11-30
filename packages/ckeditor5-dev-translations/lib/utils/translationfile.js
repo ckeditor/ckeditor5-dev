@@ -4,6 +4,7 @@
  */
 
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { parseSync } from 'oxc-parser';
 
@@ -27,7 +28,7 @@ const LICENSE_HEADER = `/**
 export async function readTranslationFile( filePath ) {
 	const content = fs.readFileSync( filePath, 'utf-8' );
 	const { preamble, translationsTypeImportSource } = readTranslationFileMetadata( filePath, content );
-	const { default: translations } = await import( pathToFileURL( filePath ).href );
+	const { default: translations } = await import( getModuleUrl( filePath, content ) );
 	const languages = translations ? Object.keys( translations ) : [];
 
 	if ( languages.length !== 1 ) {
@@ -102,6 +103,22 @@ export function serializeTranslationFile( {
 	}
 
 	return filePreamble + lines.join( '\n' );
+}
+
+/**
+ * Returns the URL from which to import a translation file. `import()` caches a module by its URL, so the URL includes
+ * a hash of the file content. Thus, a changed file is imported again, and an unchanged file comes from the cache.
+ *
+ * @param {string} filePath
+ * @param {string} content
+ * @returns {string}
+ */
+function getModuleUrl( filePath, content ) {
+	const url = pathToFileURL( filePath );
+
+	url.searchParams.set( 'hash', createHash( 'sha256' ).update( content ).digest( 'hex' ) );
+
+	return url.href;
 }
 
 function readTranslationFileMetadata( filePath, content ) {
