@@ -70,6 +70,16 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 
 	const { version: currentVersion, name: rootPackageName } = await workspaces.getPackageJson( cwd, { async: true } );
 
+	if ( strict || preview ) {
+		if ( !semver.valid( currentVersion ) ) {
+			throw new InternalError( `Invalid current version in package.json for "${ cwd }".` );
+		}
+
+		if ( nextVersion !== undefined && !semver.valid( nextVersion ) ) {
+			throw new InternalError( 'Please provide a valid version.' );
+		}
+	}
+
 	const packagesMetadata = await findPackages( {
 		cwd,
 		packagesDirectory,
@@ -101,7 +111,8 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		externalRepositories,
 		linkFilter,
 		shouldSkipLinks,
-		includeSubdirectories: releaseType === 'latest' || releaseType === 'prerelease-promote'
+		includeSubdirectories: releaseType === 'latest' || releaseType === 'prerelease-promote',
+		...( ( strict || preview ) && { failOnReadError: true } )
 	} );
 
 	const parsedChangesetFiles = await parseChangelogEntries( entryPaths, isSinglePackage );

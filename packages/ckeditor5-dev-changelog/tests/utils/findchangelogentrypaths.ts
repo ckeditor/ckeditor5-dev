@@ -3,6 +3,9 @@
  * For licensing, see LICENSE.md.
  */
 
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { workspaces } from '@ckeditor/ckeditor5-dev-utils';
 import { glob } from 'glob';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
@@ -31,6 +34,60 @@ describe( 'findChangelogEntryPaths()', () => {
 
 			return Promise.resolve( 'https://github.com/ckeditor/unknown' );
 		} ) as any );
+	} );
+
+	it( 'fails when glob suppresses a directory read error', async () => {
+		const cwd = await fs.mkdtemp( path.join( os.tmpdir(), 'changelog-entries-' ) );
+
+		try {
+			const directory = path.join( cwd, '.changelog' );
+
+			await expect( findChangelogEntryPaths( {
+				cwd,
+				externalRepositories: [],
+				failOnReadError: true
+			} ) ).resolves.toEqual( [ expect.objectContaining( { filePaths: [] } ) ] );
+
+			await fs.writeFile( directory, '' );
+
+			await expect( findChangelogEntryPaths( {
+				cwd,
+				externalRepositories: [],
+				failOnReadError: true
+			} ) ).rejects.toThrow( 'to be a directory' );
+
+			await expect( findChangelogEntryPaths( {
+				cwd: directory,
+				externalRepositories: [],
+				failOnReadError: true
+			} ) ).rejects.toMatchObject( { code: 'ENOTDIR' } );
+
+			await fs.unlink( directory );
+			await fs.mkdir( directory );
+			vi.mocked( glob ).mockResolvedValueOnce( [] );
+
+			await expect( findChangelogEntryPaths( {
+				cwd,
+				externalRepositories: [],
+				failOnReadError: true
+			} ) ).resolves.toEqual( [ expect.objectContaining( { filePaths: [] } ) ] );
+
+			vi.mocked( glob ).mockImplementation( async ( _, options ) => {
+				await new Promise<void>( resolve => {
+					options!.fs!.readdir!( import.meta.filename, { withFileTypes: true }, () => resolve() );
+				} );
+
+				return [];
+			} );
+
+			await expect( findChangelogEntryPaths( {
+				cwd,
+				externalRepositories: [],
+				failOnReadError: true
+			} ) ).rejects.toMatchObject( { code: 'ENOTDIR' } );
+		} finally {
+			await fs.rm( cwd, { recursive: true, force: true } );
+		}
 	} );
 
 	it( 'should return file paths from both local and external repositories', async () => {
