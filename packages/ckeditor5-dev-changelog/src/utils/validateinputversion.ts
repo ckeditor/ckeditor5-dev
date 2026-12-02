@@ -13,6 +13,7 @@ type ValidateOptions = {
 	releaseType: ChangelogReleaseType;
 	packageName: string;
 	suggestedVersion: string;
+	skipAvailabilityCheck?: boolean;
 };
 
 export async function validateInputVersion( options: ValidateOptions ): Promise<string | true> {
@@ -30,7 +31,7 @@ export async function validateInputVersion( options: ValidateOptions ): Promise<
 		return `Provided version must be higher than "${ version }".`;
 	}
 
-	if ( !( await npm.checkVersionAvailability( newVersion, packageName ) ) ) {
+	if ( !options.skipAvailabilityCheck && !( await npm.checkVersionAvailability( newVersion, packageName ) ) ) {
 		return 'Given version is already taken.';
 	}
 

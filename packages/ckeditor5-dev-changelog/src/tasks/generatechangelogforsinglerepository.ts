@@ -14,6 +14,11 @@ export const generateChangelogForSingleRepository: GenerateChangelogEntryPoint<S
 		date,
 		externalRepositories,
 		nextVersion,
+		releaseType,
+		acceptSuggestedVersion,
+		createBranch,
+		strict,
+		preview,
 		disableFilesystemOperations,
 		linkFilter,
 		shouldSkipLinks
@@ -21,6 +26,11 @@ export const generateChangelogForSingleRepository: GenerateChangelogEntryPoint<S
 
 	return generateChangelog( {
 		nextVersion,
+		releaseType,
+		acceptSuggestedVersion,
+		createBranch,
+		strict,
+		preview,
 		cwd,
 		externalRepositories,
 		date,

@@ -166,14 +166,11 @@ describe( 'commitChanges()', () => {
 		} );
 	} );
 
-	it( 'should not crash when an error occurs during commit', async () => {
+	it( 'propagates a failed commit', async () => {
 		vi.mocked( tools.commit ).mockRejectedValueOnce( new Error( 'Commit failed' ) );
 
-		await commitChanges( '1.0.0', [
+		await expect( commitChanges( '1.0.0', [
 			{ cwd: '/home/ckeditor/ckeditor5', isRoot: true, filePaths: [] }
-		] );
-
-		expect( logInfo ).toHaveBeenCalledWith( 'An error occurred while committing changes.', { indent: 2 } );
-		expect( logInfo ).toHaveBeenCalledWith( 'Commit failed', { indent: 2 } );
+		] ) ).rejects.toThrow( 'Could not commit changelog changes in "/home/ckeditor/ckeditor5". Commit failed' );
 	} );
 } );
