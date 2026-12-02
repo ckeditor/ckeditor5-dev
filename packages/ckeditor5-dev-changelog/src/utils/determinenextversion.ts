@@ -36,7 +36,7 @@ export async function determineNextVersion( options: DetermineNextVersionOptions
 	const { sections, currentVersion, packageName, nextVersion: requestedVersion, releaseType } = options;
 
 	const normalizeVersion = options.strict || options.preview;
-	const nextVersion = normalizeVersion && requestedVersion ? semver.valid( requestedVersion ) || requestedVersion : requestedVersion;
+	const nextVersion = normalizeVersion && requestedVersion ? semver.valid( requestedVersion )! : requestedVersion;
 	const areErrorsPresent = !!sections.invalid.entries.length;
 	const areWarningsPresent = Object.values( sections ).some( section =>
 		section.entries.some( entry => entry.data.validations && entry.data.validations.length > 0 )
@@ -120,5 +120,5 @@ export async function determineNextVersion( options: DetermineNextVersionOptions
 		displayValidationWarning: areErrorsPresent || areWarningsPresent
 	} );
 
-	return normalizeVersion ? semver.valid( userProvidedVersion ) || userProvidedVersion : userProvidedVersion;
+	return normalizeVersion ? semver.valid( userProvidedVersion )! : userProvidedVersion;
 }
