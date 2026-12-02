@@ -19,6 +19,7 @@ import { moveChangelogEntryFiles } from '../../src/utils/movechangelogentryfiles
 import { logInfo } from '../../src/utils/loginfo.js';
 import { displayChanges } from '../../src/utils/displaychanges.js';
 import { composeChangelog } from '../../src/utils/composechangelog.js';
+import { prepareChangelogBranch } from '../../src/utils/preparechangelogbranch.js';
 import { commitChanges } from '../../src/utils/commitchanges.js';
 import { SECTIONS } from '../../src/utils/constants.js';
 import { InternalError } from '../../src/utils/internalerror.js';
@@ -43,7 +44,9 @@ vi.mock( '../../src/utils/loginfo.js' );
 vi.mock( '../../src/utils/displaychanges.js' );
 vi.mock( '../../src/utils/composechangelog.js' );
 vi.mock( '../../src/utils/commitchanges.js' );
-vi.mock( 'node:util', () => ( {
+vi.mock( '../../src/utils/preparechangelogbranch.js' );
+vi.mock( 'node:util', async importOriginal => ( {
+	...await importOriginal(),
 	styleText: vi.fn( ( _style, text ) => text )
 } ) );
 
@@ -662,12 +665,15 @@ describe( 'generateChangelog()', () => {
 		} );
 	} );
 
-	it( 'displays info if no changelog entries exist and quits', async () => {
+	it( 'fails if no changelog entries exist during a write', async () => {
+		const exit = vi.spyOn( process, 'exit' ).mockReturnValue( undefined as never );
+		const logError = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 		vi.mocked( parseChangelogEntries ).mockResolvedValue( [] );
 
-		await generateChangelog( defaultOptions );
+		await generateChangelog( { ...defaultOptions, strict: true } );
 
-		expect( logInfo ).toHaveBeenCalledWith( 'ℹ️  No changelog entries found, so there is nothing to prepare a changelog from.' );
+		expect( logError ).toHaveBeenCalledWith( expect.stringContaining( 'No changelog entries found' ) );
+		expect( exit ).toHaveBeenCalledWith( 1 );
 
 		expect( modifyChangelog ).not.toHaveBeenCalled();
 		expect( commitChanges ).not.toHaveBeenCalled();
@@ -696,6 +702,45 @@ describe( 'generateChangelog()', () => {
 		} );
 	} );
 
+	it( 'creates the changelog branch before writing to disk when enabled', async () => {
+		await generateChangelog( { ...defaultOptions, createBranch: true, releaseType: 'latest' } );
+
+		expect( prepareChangelogBranch ).toHaveBeenCalledWith(
+			[ expect.objectContaining( { cwd: defaultOptions.cwd, isRoot: true } ) ],
+			'changelog_v1.0.1'
+		);
+		expect( prepareChangelogBranch ).toHaveBeenCalledBefore( vi.mocked( removeChangelogEntryFiles ) );
+	} );
+
+	describe( 'structured preview', () => {
+		it( 'uses the stable suggestion and returns the version without writes or a prompt', async () => {
+			await expect( generateChangelog( { ...defaultOptions, preview: true, createBranch: true } ) ).resolves.toEqual( {
+				version: '1.0.1',
+				branch: 'changelog_v1.0.1',
+				changelog: 'Mocked changelog content'
+			} );
+
+			expect( determineNextVersion ).toHaveBeenCalledWith( expect.objectContaining( { releaseType: 'latest', preview: true } ) );
+			expect( promptReleaseType ).not.toHaveBeenCalled();
+			expect( prepareChangelogBranch ).not.toHaveBeenCalled();
+			expect( modifyChangelog ).not.toHaveBeenCalled();
+			expect( commitChanges ).not.toHaveBeenCalled();
+		} );
+
+		it( 'rejects prerelease promotion from a stable version', async () => {
+			await expect( generateChangelog( { ...defaultOptions, preview: true, releaseType: 'prerelease-promote' } ) )
+				.rejects.toThrow( 'Only an alpha or beta release can be promoted to another prerelease channel.' );
+			expect( findChangelogEntryPaths ).not.toHaveBeenCalled();
+		} );
+
+		it( 'returns null when no entries exist', async () => {
+			vi.mocked( parseChangelogEntries ).mockResolvedValue( [] );
+
+			await expect( generateChangelog( { ...defaultOptions, preview: true } ) ).resolves.toBeNull();
+			expect( determineNextVersion ).not.toHaveBeenCalled();
+		} );
+	} );
+
 	describe( 'error handling', () => {
 		let processMock: MockInstance<typeof process.exit>;
 		let consoleMock: MockInstance<typeof console.error>;
@@ -720,7 +765,7 @@ describe( 'generateChangelog()', () => {
 			expect( processMock ).toHaveBeenCalledWith( 1 );
 		} );
 
-		it( 'exits the program without errors when a user aborts typing a new version', async () => {
+		it( 'exits with failure when a user aborts typing a new version', async () => {
 			vi.mocked( determineNextVersion ).mockImplementation( () => {
 				throw new TypeError( 'User force closed the prompt with SIGINT' );
 			} );
@@ -728,12 +773,12 @@ describe( 'generateChangelog()', () => {
 			// `generateChangelog()` does not throw expected errors.
 			await generateChangelog( defaultOptions );
 
-			expect( consoleMock ).toHaveBeenCalledTimes( 0 );
+			expect( consoleMock ).toHaveBeenCalledTimes( 1 );
 			expect( processMock ).toHaveBeenCalledTimes( 1 );
-			expect( processMock ).toHaveBeenCalledWith( 0 );
+			expect( processMock ).toHaveBeenCalledWith( 1 );
 		} );
 
-		it( 'exits the program without errors when a user aborts after detecting invalid changes', async () => {
+		it( 'exits with failure when a user aborts after detecting invalid changes', async () => {
 			vi.mocked( determineNextVersion ).mockImplementation( () => {
 				throw new UserAbortError( 'Aborted while detecting invalid changes.' );
 			} );
@@ -741,9 +786,9 @@ describe( 'generateChangelog()', () => {
 			// `generateChangelog()` does not throw expected errors.
 			await generateChangelog( defaultOptions );
 
-			expect( consoleMock ).toHaveBeenCalledTimes( 0 );
+			expect( consoleMock ).toHaveBeenCalledTimes( 1 );
 			expect( processMock ).toHaveBeenCalledTimes( 1 );
-			expect( processMock ).toHaveBeenCalledWith( 0 );
+			expect( processMock ).toHaveBeenCalledWith( 1 );
 		} );
 
 		it( 'rethrows other errors', async () => {

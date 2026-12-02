@@ -5,6 +5,7 @@
 
 import { styleText } from 'node:util';
 import { format } from 'date-fns';
+import semver from 'semver';
 import { workspaces } from '@ckeditor/ckeditor5-dev-utils';
 import { groupEntriesBySection } from './groupentriesbysection.js';
 import { displayChanges } from './displaychanges.js';
@@ -23,6 +24,7 @@ import { commitChanges } from './commitchanges.js';
 import { InternalError } from './internalerror.js';
 import { promptReleaseType } from './promptreleasetype.js';
 import { getReleaseType } from './getreleasetype.js';
+import { prepareChangelogBranch } from './preparechangelogbranch.js';
 import type { ConfigBase, GenerateChangelogEntryPoint, MonoRepoConfigBase } from '../types.js';
 import { UserAbortError } from './useraborterror.js';
 
@@ -48,6 +50,11 @@ type GenerateChangelogConfig = ConfigBase & MonoRepoConfigBase & { isSinglePacka
 const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options => {
 	const {
 		nextVersion,
+		releaseType: requestedReleaseType,
+		acceptSuggestedVersion,
+		createBranch,
+		strict,
+		preview,
 		packagesDirectory,
 		isSinglePackage,
 		transformScope,
@@ -70,7 +77,24 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		externalRepositories
 	} );
 
-	const releaseType = nextVersion ? getReleaseType( currentVersion, nextVersion ) : await promptReleaseType( currentVersion );
+	if ( requestedReleaseType === 'prerelease-promote' ) {
+		const [ currentChannel ] = semver.prerelease( currentVersion ) || [];
+		const [ nextChannel ] = nextVersion ? semver.prerelease( nextVersion ) || [] : [];
+
+		if ( currentChannel !== 'alpha' && currentChannel !== 'beta' ) {
+			throw new InternalError( 'Only an alpha or beta release can be promoted to another prerelease channel.' );
+		}
+
+		if ( nextVersion && currentChannel === nextChannel ) {
+			throw new InternalError( 'Use the prerelease release type to continue on the current channel.' );
+		}
+	}
+
+	const defaultReleaseType = acceptSuggestedVersion || preview ? 'latest' : undefined;
+	const releaseType = requestedReleaseType || ( nextVersion ?
+		getReleaseType( currentVersion, nextVersion ) :
+		defaultReleaseType || await promptReleaseType( currentVersion )
+	);
 
 	const entryPaths = await findChangelogEntryPaths( {
 		cwd,
@@ -90,14 +114,24 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 
 	// Exit when no changelog entries exist.
 	if ( !parsedChangesetFiles.length ) {
-		logInfo( '' );
-		logInfo( styleText( 'bold', 'ℹ️  No changelog entries found, so there is nothing to prepare a changelog from.' ) );
+		if ( preview ) {
+			return null as any;
+		}
 
-		return disableFilesystemOperations ? '' : undefined;
+		const message = 'No changelog entries found, so there is nothing to prepare a changelog from.';
+
+		if ( strict && !disableFilesystemOperations ) {
+			throw new InternalError( message );
+		}
+
+		logInfo( '' );
+		logInfo( styleText( 'bold', `ℹ️  ${ message }` ) );
+
+		return disableFilesystemOperations ? '' as any : undefined;
 	}
 
 	// Log changes in the console only when `nextVersion` is not provided.
-	if ( !nextVersion ) {
+	if ( !nextVersion || strict || preview ) {
 		displayChanges( {
 			isSinglePackage,
 			transformScope,
@@ -110,6 +144,9 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		currentVersion,
 		nextVersion,
 		releaseType,
+		...( acceptSuggestedVersion && { acceptSuggestedVersion } ),
+		...( preview && { preview } ),
+		...( strict && { strict } ),
 		sections: sectionsWithEntries,
 		packageName: shouldIgnoreRootPackage ? npmPackageToCheck! : rootPackageName
 	} );
@@ -131,8 +168,21 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		sections: filterVisibleSections( sectionsWithEntries )
 	} );
 
+	const branch = `changelog_v${ newVersion }`;
+
+	if ( preview ) {
+		return { version: newVersion, branch, changelog: newChangelog } as any;
+	}
+
 	if ( disableFilesystemOperations ) {
 		return newChangelog as any;
+	}
+
+	if ( createBranch || strict ) {
+		await prepareChangelogBranch(
+			entryPaths.filter( entry => entry.isRoot || entry.filePaths.length ),
+			createBranch ? branch : undefined
+		);
 	}
 
 	let pathsToCommit = entryPaths;
@@ -157,16 +207,14 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
  * Entry point for generating a changelog with error handling.
  *
  * This wrapper ensures that:
- * * Interruptions from the user (e.g., Ctrl+C or intentional aborts) exit silently with code 0.
+ * * Interruptions from the user (e.g., Ctrl+C or intentional aborts) exit with code 1.
  * * Expected and unexpected internal errors are logged to the console and exit with code 1.
  * * Other unexpected errors are re-thrown for higher-level handling.
  */
 export const generateChangelog: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options => {
 	return main( options )
 		.catch( error => {
-			if ( isExpectedError( error ) ) {
-				process.exit( 0 );
-			} else if ( !( error instanceof InternalError ) ) {
+			if ( options.preview || !( error instanceof InternalError || isExpectedError( error ) ) ) {
 				throw error;
 			} else {
 				console.error( styleText( 'red', 'Error: ' + error.message ) );

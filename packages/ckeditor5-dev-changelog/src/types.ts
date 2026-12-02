@@ -14,6 +14,26 @@ export type ConfigBase = RepositoryConfig & {
 	nextVersion?: string;
 
 	/**
+	 * Selects the release type without a prompt. An explicit next version determines the release type by default.
+	 */
+	releaseType?: ChangelogReleaseType;
+
+	/**
+	 * Uses the suggested version without a prompt. Defaults to a stable release.
+	 */
+	acceptSuggestedVersion?: boolean;
+
+	/**
+	 * Creates the changelog branch in each participating Git root before writing files. Disabled by default.
+	 */
+	createBranch?: boolean;
+
+	/**
+	 * Requires clean working trees for writes, rejects empty writes and checks entries when a version is provided.
+	 */
+	strict?: boolean;
+
+	/**
 	 * Array of external repository configurations to include in the changelog.
 	 */
 	externalRepositories?: Array<RepositoryConfig>;
@@ -67,15 +87,33 @@ export type RepositoryConfig = {
 	shouldSkipLinks?: boolean;
 };
 
-export type GenerateChangelogEntryPoint<K extends object> = <T extends boolean | undefined = undefined>(
+export type ChangelogPreview = {
+	version: string;
+	branch: string;
+	changelog: string;
+};
+
+type ChangelogResult<T, P> = P extends true ?
+	ChangelogPreview | null :
+	T extends true ? string : void; // eslint-disable-line @typescript-eslint/no-invalid-void-type
+
+export type GenerateChangelogEntryPoint<K extends object> = <
+	T extends boolean | undefined = undefined,
+	P extends boolean | undefined = undefined
+>(
 	config: K & {
 
 		/**
 		 * Controls whether changeset files will be deleted after generating changelog.
 		 */
 		disableFilesystemOperations?: T;
+
+		/**
+		 * Returns a structured preview or null when there are no entries. Implies a non-interactive dry run.
+		 */
+		preview?: P;
 	}
-) => Promise<T extends true ? string : void>; // eslint-disable-line @typescript-eslint/no-invalid-void-type
+) => Promise<ChangelogResult<T, P>>;
 
 export type SectionName = keyof typeof SECTIONS;
 

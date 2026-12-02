@@ -17,6 +17,11 @@ export const generateChangelogForMonoRepository: GenerateChangelogEntryPoint<Mon
 		cwd,
 		externalRepositories,
 		nextVersion,
+		releaseType,
+		acceptSuggestedVersion,
+		createBranch,
+		strict,
+		preview,
 		disableFilesystemOperations,
 		npmPackageToCheck,
 		packagesDirectory,
@@ -28,6 +33,11 @@ export const generateChangelogForMonoRepository: GenerateChangelogEntryPoint<Mon
 
 	return generateChangelog( {
 		nextVersion,
+		releaseType,
+		acceptSuggestedVersion,
+		createBranch,
+		strict,
+		preview,
 		cwd,
 		packagesDirectory,
 		externalRepositories,

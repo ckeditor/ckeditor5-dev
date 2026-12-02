@@ -83,7 +83,7 @@ async function askContinueConfirmation( indentLevel: number = 0 ): Promise<boole
  */
 function createVersionQuestion( options: Options ) {
 	const { version, packageName, bumpType, releaseChannel, releaseType, indentLevel = 0 } = options;
-	const suggestedVersion = getSuggestedVersion( bumpType, version, releaseChannel ) || version;
+	const suggestedVersion = getSuggestedVersion( bumpType, version, releaseChannel, releaseType ) || version;
 	const message = [
 		'Select the new version.',
 		`Current version: ${ styleText( 'cyan', version ) }.`,
@@ -108,7 +108,16 @@ function createVersionQuestion( options: Options ) {
 	} ];
 }
 
-function getSuggestedVersion( bumpType: ReleaseType, version: string, releaseChannel: ReleaseChannel ) {
+export function getSuggestedVersion(
+	bumpType: ReleaseType,
+	version: string,
+	releaseChannel: ReleaseChannel,
+	releaseType: ChangelogReleaseType
+): string | null {
+	if ( releaseType === 'latest' && semver.prerelease( version ) ) {
+		return semver.inc( version, 'release' );
+	}
+
 	if ( bumpType === 'prerelease' && releaseChannel !== 'latest' ) {
 		return semver.inc( version, bumpType, releaseChannel );
 	} else if ( bumpType === 'prerelease' && releaseChannel === 'latest' ) {

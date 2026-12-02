@@ -7,6 +7,7 @@ import { styleText } from 'node:util';
 import upath from 'upath';
 import { tools } from '@ckeditor/ckeditor5-dev-utils';
 import { logInfo } from './loginfo.js';
+import { InternalError } from './internalerror.js';
 import { CHANGELOG_FILE } from './constants.js';
 import type { ChangesetPathsWithGithubUrl } from '../types.js';
 
@@ -29,8 +30,7 @@ export async function commitChanges( version: string, repositories: Array<Reposi
 
 		await tools.commit( { cwd, message, files } )
 			.catch( error => {
-				logInfo( 'An error occurred while committing changes.', { indent: 2 } );
-				logInfo( styleText( 'red', error.message ), { indent: 2 } );
+				throw new InternalError( `Could not commit changelog changes in "${ cwd }". ${ error.message }` );
 			} );
 	}
 }
