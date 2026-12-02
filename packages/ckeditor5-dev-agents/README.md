@@ -56,7 +56,7 @@ AI_TASKS_GITHUB_TOKEN=… ckeditor5-dev-agents --config ai-tasks --publish
 
 | Environment variable | Description |
 | --- | --- |
-| `AI_TASKS_GITHUB_TOKEN` | Published runs only. A token that can open pull requests and comment on them. Pushing uses the credentials of the checkout. |
+| `AI_TASKS_GITHUB_TOKEN` | Published runs only. A token that can open pull requests, label them, and comment on them. Pushing uses the credentials of the checkout. |
 | `AI_TASKS_GIT_NAME`, `AI_TASKS_GIT_EMAIL` | Optional. Override the author of the commits of published runs. By default, the commits use the git configuration of the checkout: its `user.name`, `user.email` and signing setup. |
 | `AI_TASKS_BUILD_URL` | Optional. A link to the CI build, added to the run comments. |
 | `AI_TASKS_SLACK_WEBHOOK_URL` | Optional, published runs only. A Slack incoming webhook. Every new report pull request with new findings or fixes is posted there, with its numbers. A pull request with only the state is not. A failed notification is reported as a problem and does not fail the run. |
