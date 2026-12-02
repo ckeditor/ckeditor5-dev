@@ -43,6 +43,7 @@ export type GitHubClient = {
 	 * Changes the description or the base branch of the pull request.
 	 */
 	updatePullRequest( options: { slug: string; number: number; body?: string; base?: string } ): Promise<PullRequest>;
+	addLabels( options: { slug: string; number: number; labels: Array<string> } ): Promise<unknown>;
 	createComment( options: { slug: string; number: number; body: string } ): Promise<unknown>;
 };
 
@@ -102,6 +103,12 @@ export function createGitHubClient( token: string ): GitHubClient {
 			const [ owner, repo ] = splitSlug( slug );
 
 			return ( await octokit.pulls.update( { owner, repo, pull_number: number, body, base } ) ).data;
+		},
+
+		async addLabels( { slug, number, labels } ) {
+			const [ owner, repo ] = splitSlug( slug );
+
+			return ( await octokit.issues.addLabels( { owner, repo, issue_number: number, labels } ) ).data;
 		},
 
 		async createComment( { slug, number, body } ) {

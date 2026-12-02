@@ -223,6 +223,16 @@ async function publishTask(
 			} );
 			log( `  Opened the report pull request: ${ pullRequest.html_url }` );
 
+			// Missing labels do not undo the pull request, so they are reported as a problem, not as a failure.
+			if ( target.labels.length ) {
+				try {
+					await github.addLabels( { slug: target.slug, number: pullRequest.number, labels: target.labels } );
+				} catch ( error ) {
+					summary.problems.push( { message: `Adding the labels failed: ${ getErrorMessage( error ) }` } );
+					log( `  Adding the labels failed: ${ getErrorMessage( error ) }` );
+				}
+			}
+
 			await github.createComment( {
 				slug: target.slug,
 				number: pullRequest.number,

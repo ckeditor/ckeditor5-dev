@@ -154,6 +154,7 @@ describe( 'runTasks()', () => {
 			wasMerged: vi.fn(),
 			createPullRequest: vi.fn(),
 			updatePullRequest: vi.fn(),
+			addLabels: vi.fn(),
 			createComment: vi.fn()
 		};
 
