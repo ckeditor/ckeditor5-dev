@@ -51,7 +51,13 @@ export function normalizeTarget(
 		throw invalid( '`root` must be a path inside the repository.' );
 	}
 
+	const labels = config.labels ?? [];
+
 	// Targets may be plain JavaScript modules, which no type check covers.
+	if ( !Array.isArray( labels ) || labels.some( label => typeof label !== 'string' || !label ) ) {
+		throw invalid( '`labels` must be an array of label names.' );
+	}
+
 	if ( typeof config.tasks !== 'object' || config.tasks === null || Array.isArray( config.tasks ) ) {
 		throw invalid( '`tasks` must be an object that maps task names to their settings.' );
 	}
@@ -81,7 +87,7 @@ export function normalizeTarget(
 		instances.set( instanceId, instance );
 	}
 
-	return { name, slug: config.slug, root, tasks: instances };
+	return { name, slug: config.slug, root, labels, tasks: instances };
 }
 
 /**

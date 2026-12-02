@@ -101,7 +101,7 @@ describe( 'runTask()', () => {
 	const runSaved = ( task: Task, { include = [], exclude = [], maxUnits = 100, options = { option: true }, ...overrides }: RunOverrides = {} ) => {
 		return runTask( {
 			instance: { task: { ...task, include, exclude, maxUnits, options }, directory: '/tasks/t', enabled: true },
-			target: { name: 'x', slug: 'owner/repo', root: '.', tasks: new Map() },
+			target: { name: 'x', slug: 'owner/repo', root: '.', labels: [], tasks: new Map() },
 			branch: 'stable',
 			root,
 			today: TODAY,

@@ -111,6 +111,16 @@ describe( 'createGitHubClient()', () => {
 		expect( JSON.parse( init.body ) ).toEqual( { body: 'B' } );
 	} );
 
+	it( 'addLabels() adds the labels to the pull request', async () => {
+		await client.addLabels( { slug: 'owner/repo', number: 3, labels: [ 'type:docs', 'squad:core' ] } );
+
+		const [ url, init ] = fetchMock.mock.calls[ 0 ]!;
+
+		expect( url ).toBe( 'https://api.github.com/repos/owner/repo/issues/3/labels' );
+		expect( init.method ).toBe( 'POST' );
+		expect( JSON.parse( init.body ) ).toEqual( { labels: [ 'type:docs', 'squad:core' ] } );
+	} );
+
 	it( 'createComment() posts an issue comment', async () => {
 		await client.createComment( { slug: 'owner/repo', number: 3, body: 'C' } );
 

@@ -432,6 +432,11 @@ export type TargetConfig = {
 	 * The target root inside the repository. Default: the repository root.
 	 */
 	root?: string;
+
+	/**
+	 * The labels to add to every report pull request that a run opens. GitHub creates a label that does not exist yet. Default: none.
+	 */
+	labels?: Array<string>;
 	tasks: Record<string, TargetTaskConfig>;
 };
 
@@ -463,6 +468,7 @@ export type Target = {
 	name: string;
 	slug: string;
 	root: string;
+	labels: Array<string>;
 	tasks: Map<string, TaskInstance>;
 };
 
