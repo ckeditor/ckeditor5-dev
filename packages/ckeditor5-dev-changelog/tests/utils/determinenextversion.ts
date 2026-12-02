@@ -105,6 +105,18 @@ describe( 'determineNextVersion()', () => {
 			.rejects.toThrow( 'Provided version must be higher than "1.0.0".' );
 	} );
 
+	it( 'uses canonical version syntax for an interactive strict run', async () => {
+		mockedProvideNewVersion.mockResolvedValue( 'v1.0.1' );
+
+		await expect( determineNextVersion( { ...options, strict: true } ) ).resolves.toBe( '1.0.1' );
+	} );
+
+	it( 'reports that no newer suggestion exists for the selected release type', async () => {
+		vi.mocked( getSuggestedVersion ).mockReturnValue( null );
+
+		await expect( determineNextVersion( { ...options, preview: true } ) ).rejects.toThrow( 'Cannot suggest a newer version' );
+	} );
+
 	it( 'should log the process start', async () => {
 		mockedProvideNewVersion.mockResolvedValueOnce( '1.0.1' );
 

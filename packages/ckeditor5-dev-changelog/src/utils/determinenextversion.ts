@@ -120,5 +120,5 @@ export async function determineNextVersion( options: DetermineNextVersionOptions
 		displayValidationWarning: areErrorsPresent || areWarningsPresent
 	} );
 
-	return userProvidedVersion;
+	return normalizeVersion ? semver.valid( userProvidedVersion ) || userProvidedVersion : userProvidedVersion;
 }

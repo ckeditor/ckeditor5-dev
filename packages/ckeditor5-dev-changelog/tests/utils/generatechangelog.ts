@@ -712,6 +712,22 @@ describe( 'generateChangelog()', () => {
 		expect( prepareChangelogBranch ).toHaveBeenCalledBefore( vi.mocked( removeChangelogEntryFiles ) );
 	} );
 
+	it( 'checks the working tree for a strict write that reuses the current branch', async () => {
+		await generateChangelog( { ...defaultOptions, strict: true, releaseType: 'latest' } );
+
+		expect( prepareChangelogBranch ).toHaveBeenCalledWith(
+			[ expect.objectContaining( { cwd: defaultOptions.cwd, isRoot: true } ) ],
+			undefined
+		);
+	} );
+
+	it( 'keeps an empty run a no-op for API callers outside strict mode', async () => {
+		vi.mocked( parseChangelogEntries ).mockResolvedValue( [] );
+
+		await expect( generateChangelog( defaultOptions ) ).resolves.toBeUndefined();
+		expect( modifyChangelog ).not.toHaveBeenCalled();
+	} );
+
 	describe( 'structured preview', () => {
 		it( 'uses the stable suggestion and returns the version without writes or a prompt', async () => {
 			await expect( generateChangelog( { ...defaultOptions, preview: true, createBranch: true } ) ).resolves.toEqual( {
@@ -731,6 +747,32 @@ describe( 'generateChangelog()', () => {
 			await expect( generateChangelog( { ...defaultOptions, preview: true, releaseType: 'prerelease-promote' } ) )
 				.rejects.toThrow( 'Only an alpha or beta release can be promoted to another prerelease channel.' );
 			expect( findChangelogEntryPaths ).not.toHaveBeenCalled();
+		} );
+
+		it( 'rejects using a promotion to continue on the current channel', async () => {
+			vi.mocked( workspaces.getPackageJson ).mockReturnValue( { version: '1.0.0-alpha.0', name: 'test-package' } as any );
+
+			await expect( generateChangelog( {
+				...defaultOptions,
+				preview: true,
+				releaseType: 'prerelease-promote',
+				nextVersion: '1.0.0-alpha.1'
+			} ) ).rejects.toThrow( 'Use the prerelease release type' );
+		} );
+
+		it( 'does not treat an invalid explicit version as an empty result', async () => {
+			vi.mocked( parseChangelogEntries ).mockResolvedValue( [] );
+
+			await expect( generateChangelog( { ...defaultOptions, preview: true, nextVersion: 'invalid' } ) )
+				.rejects.toThrow( 'Please provide a valid version.' );
+		} );
+
+		it( 'does not treat an invalid current version as an empty result', async () => {
+			vi.mocked( workspaces.getPackageJson ).mockReturnValue( { version: 'invalid', name: 'test-package' } as any );
+			vi.mocked( parseChangelogEntries ).mockResolvedValue( [] );
+
+			await expect( generateChangelog( { ...defaultOptions, preview: true } ) )
+				.rejects.toThrow( 'Invalid current version in package.json' );
 		} );
 
 		it( 'returns null when no entries exist', async () => {
