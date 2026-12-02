@@ -82,6 +82,16 @@ describe( 'determineNextVersion()', () => {
 		expect( mockedProvideNewVersion ).not.toHaveBeenCalled();
 	} );
 
+	it( 'uses an available suggestion for a write without prompting', async () => {
+		vi.mocked( getSuggestedVersion ).mockReturnValue( '1.0.1' );
+
+		await expect( determineNextVersion( { ...options, acceptSuggestedVersion: true } ) ).resolves.toBe( '1.0.1' );
+		expect( mockedValidateInputVersion ).toHaveBeenCalledWith(
+			expect.objectContaining( { newVersion: '1.0.1', packageName: 'test-package' } )
+		);
+		expect( mockedProvideNewVersion ).not.toHaveBeenCalled();
+	} );
+
 	it( 'rejects invalid entries even with an explicit version in strict mode', async () => {
 		options.sections.invalid.entries.push( createEntry( 'Invalid entry' ) );
 

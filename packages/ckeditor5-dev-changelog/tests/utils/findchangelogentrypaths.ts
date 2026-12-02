@@ -64,7 +64,13 @@ describe( 'findChangelogEntryPaths()', () => {
 
 			await fs.unlink( directory );
 			await fs.mkdir( directory );
-			vi.mocked( glob ).mockResolvedValueOnce( [] );
+			vi.mocked( glob ).mockImplementationOnce( async ( _, options ) => {
+				await new Promise<void>( resolve => {
+					options!.fs!.readdir!( directory, { withFileTypes: true }, () => resolve() );
+				} );
+
+				return [];
+			} );
 
 			await expect( findChangelogEntryPaths( {
 				cwd,
