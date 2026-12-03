@@ -6,6 +6,7 @@
 import { styleText } from 'node:util';
 import semver, { type ReleaseType } from 'semver';
 import inquirer from 'inquirer';
+import { getSuggestedVersion } from './getsuggestedversion.js';
 import { logInfo } from './loginfo.js';
 import { UserAbortError } from './useraborterror.js';
 import type { ChangelogReleaseType, ReleaseChannel } from '../types.js';
@@ -96,7 +97,7 @@ function createVersionQuestion( options: Options ) {
 		default: suggestedVersion,
 		message,
 		prefix: ' '.repeat( indentLevel * CLI_INDENT_SIZE ) + styleText( 'cyan', '?' ),
-		choices: getChoices( { version, bumpType, releaseChannel, releaseType } )
+		choices: getChoices( { version, bumpType, releaseChannel, releaseType, suggestedVersion } )
 	}, {
 		type: 'input',
 		name: 'customVersion',
@@ -108,28 +109,18 @@ function createVersionQuestion( options: Options ) {
 	} ];
 }
 
-function getSuggestedVersion( bumpType: ReleaseType, version: string, releaseChannel: ReleaseChannel ) {
-	if ( bumpType === 'prerelease' && releaseChannel !== 'latest' ) {
-		return semver.inc( version, bumpType, releaseChannel );
-	}
-
-	if ( bumpType === 'premajor' || bumpType === 'preminor' || bumpType === 'prepatch' ) {
-		return semver.inc( version, bumpType, 'alpha' );
-	}
-
-	return semver.inc( version, bumpType );
-}
-
 function getChoices( {
 	version,
 	bumpType,
 	releaseChannel,
-	releaseType
+	releaseType,
+	suggestedVersion
 }: {
 	version: string;
 	bumpType: ReleaseType;
 	releaseChannel: ReleaseChannel;
 	releaseType: ChangelogReleaseType;
+	suggestedVersion: string;
 } ) {
 	const proposedVersions: Array<string> = [];
 	const preReleaseChannels = [ 'alpha', 'beta', 'rc' ];
@@ -156,9 +147,7 @@ function getChoices( {
 
 	// 6.0.0-alpha.0 => Latest (stable) release (6.0.0)
 	if ( releaseType === 'latest' && preReleaseChannels.includes( releaseChannel ) ) {
-		proposedVersions.push(
-			semver.inc( version, 'release' )!
-		);
+		proposedVersions.push( suggestedVersion, semver.inc( version, 'release' )! );
 	}
 
 	// 6.0.0-alpha.0 => Pre-release continuation (6.0.0-alpha.1)
@@ -176,7 +165,7 @@ function getChoices( {
 	}
 
 	return [
-		...proposedVersions.map( proposedVersion => ( { name: proposedVersion, value: proposedVersion } ) ),
+		...[ ...new Set( proposedVersions ) ].map( proposedVersion => ( { name: proposedVersion, value: proposedVersion } ) ),
 		{ name: 'Custom...', value: 'custom' }
 	];
 }

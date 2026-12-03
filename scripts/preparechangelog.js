@@ -15,17 +15,34 @@ const { values: options } = parseArgs( {
 			type: 'string',
 			default: undefined
 		},
-		'dry-run': {
-			type: 'boolean',
-			default: false
-		}
+		'dry-run': { type: 'boolean' },
+		'next-version': { type: 'string' },
+		'release-type': { type: 'string' },
+		yes: { type: 'boolean' },
+		'no-breaking-changes': { type: 'boolean' }
 	}
 } );
+
+if ( options[ 'release-type' ] !== undefined && ![ 'latest', 'prerelease', 'prerelease-promote' ].includes( options[ 'release-type' ] ) ) {
+	throw new Error( 'Use latest, prerelease or prerelease-promote with --release-type.' );
+}
+
+if ( options[ 'next-version' ] === '' ) {
+	throw new Error( 'Provide a version with --next-version.' );
+}
+
+if ( options.yes && options[ 'next-version' ] !== undefined ) {
+	throw new Error( 'Use either --yes or --next-version.' );
+}
 
 const changelogOptions = {
 	cwd: CKEDITOR5_DEV_ROOT,
 	packagesDirectory: PACKAGES_DIRECTORY,
 	disableFilesystemOperations: options[ 'dry-run' ],
+	nextVersion: options[ 'next-version' ],
+	releaseType: options[ 'release-type' ],
+	acceptSuggestedVersion: options.yes,
+	allowBreakingChanges: !options[ 'no-breaking-changes' ],
 	shouldIgnoreRootPackage: true,
 	npmPackageToCheck: '@ckeditor/ckeditor5-dev-release-tools',
 	transformScope: name => {
@@ -43,9 +60,8 @@ if ( options.date ) {
 	changelogOptions.date = options.date;
 }
 
-generateChangelogForMonoRepository( changelogOptions )
-	.then( maybeChangelog => {
-		if ( maybeChangelog ) {
-			console.log( maybeChangelog );
-		}
-	} );
+const changelog = await generateChangelogForMonoRepository( changelogOptions );
+
+if ( changelog ) {
+	console.log( changelog );
+}

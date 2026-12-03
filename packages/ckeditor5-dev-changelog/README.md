@@ -36,6 +36,29 @@ await generateChangelogForSingleRepository( { /* options */ } );
 
 Review the types to see the available options.
 
+### Suggesting a release version
+
+Use `suggestNextVersion()` to calculate the next version from the root manifest and pending changelog entries. The default release type is stable. Set `packagesDirectory` to `null` for a single package.
+
+```ts
+import { suggestNextVersion } from '@ckeditor/ckeditor5-dev-changelog';
+
+const version = await suggestNextVersion( {
+	cwd: process.cwd(),
+	packagesDirectory: 'packages',
+	externalRepositories: [],
+	allowBreakingChanges: false
+} );
+```
+
+The function returns `null` when there are no entries and throws for invalid input. It reads local files without Git, a terminal or an npm registry request. Check the registry separately before publishing.
+
+### Preparing releases without a terminal
+
+In the CKEditor 5 development tools repository, select a branch and run `pnpm run release:prepare-changelog --next-version X.Y.Z`. Use `--yes` to accept the suggestion for a stable release or combine it with `--release-type prerelease` for a prerelease. Use `--dry-run` to inspect the changelog without writing files. Choose either `--next-version` or `--yes`. Unstage any staged files before writing a changelog.
+
+Both APIs accept `allowBreakingChanges: false`. Use `--no-breaking-changes` with the CLI. This also applies when you supply an explicit version. A write with no pending entries, a cancelled run or a failed commit exits with a non-zero status.
+
 ## Changelog
 
 See the [`CHANGELOG.md`](https://github.com/ckeditor/ckeditor5-dev/blob/master/packages/ckeditor5-dev-changelog/CHANGELOG.md) file.
