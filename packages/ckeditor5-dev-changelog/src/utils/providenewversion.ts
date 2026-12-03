@@ -84,7 +84,7 @@ async function askContinueConfirmation( indentLevel: number = 0 ): Promise<boole
  */
 function createVersionQuestion( options: Options ) {
 	const { version, packageName, bumpType, releaseChannel, releaseType, indentLevel = 0 } = options;
-	const suggestedVersion = getSuggestedVersion( bumpType, version, releaseChannel, releaseType ) || version;
+	const suggestedVersion = getSuggestedVersion( bumpType, version, releaseChannel ) || version;
 	const message = [
 		'Select the new version.',
 		`Current version: ${ styleText( 'cyan', version ) }.`,
@@ -97,7 +97,7 @@ function createVersionQuestion( options: Options ) {
 		default: suggestedVersion,
 		message,
 		prefix: ' '.repeat( indentLevel * CLI_INDENT_SIZE ) + styleText( 'cyan', '?' ),
-		choices: getChoices( { version, bumpType, releaseChannel, releaseType } )
+		choices: getChoices( { version, bumpType, releaseChannel, releaseType, suggestedVersion } )
 	}, {
 		type: 'input',
 		name: 'customVersion',
@@ -113,12 +113,14 @@ function getChoices( {
 	version,
 	bumpType,
 	releaseChannel,
-	releaseType
+	releaseType,
+	suggestedVersion
 }: {
 	version: string;
 	bumpType: ReleaseType;
 	releaseChannel: ReleaseChannel;
 	releaseType: ChangelogReleaseType;
+	suggestedVersion: string;
 } ) {
 	const proposedVersions: Array<string> = [];
 	const preReleaseChannels = [ 'alpha', 'beta', 'rc' ];
@@ -144,9 +146,7 @@ function getChoices( {
 
 	// 6.0.0-alpha.0 => Latest (stable) release (6.0.0)
 	if ( releaseType === 'latest' && preReleaseChannels.includes( releaseChannel ) ) {
-		proposedVersions.push(
-			semver.inc( version, 'release' )!
-		);
+		proposedVersions.push( suggestedVersion, semver.inc( version, 'release' )! );
 	}
 
 	// 6.0.0-alpha.0 => Pre-release continuation (6.0.0-alpha.1)
@@ -164,7 +164,7 @@ function getChoices( {
 	}
 
 	return [
-		...proposedVersions.map( proposedVersion => ( { name: proposedVersion, value: proposedVersion } ) ),
+		...[ ...new Set( proposedVersions ) ].map( proposedVersion => ( { name: proposedVersion, value: proposedVersion } ) ),
 		{ name: 'Custom...', value: 'custom' }
 	];
 }

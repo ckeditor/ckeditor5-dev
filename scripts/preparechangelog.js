@@ -31,6 +31,10 @@ if ( options[ 'next-version' ] === '' ) {
 	throw new Error( 'Provide a version with --next-version.' );
 }
 
+if ( options.yes && options[ 'next-version' ] !== undefined ) {
+	throw new Error( 'Use either --yes or --next-version.' );
+}
+
 const changelogOptions = {
 	cwd: CKEDITOR5_DEV_ROOT,
 	packagesDirectory: PACKAGES_DIRECTORY,
@@ -39,7 +43,6 @@ const changelogOptions = {
 	releaseType: options[ 'release-type' ],
 	acceptSuggestedVersion: options.yes,
 	allowBreakingChanges: !options[ 'no-breaking-changes' ],
-	strict: true,
 	shouldIgnoreRootPackage: true,
 	npmPackageToCheck: '@ckeditor/ckeditor5-dev-release-tools',
 	transformScope: name => {

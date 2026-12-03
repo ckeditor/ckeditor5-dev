@@ -21,7 +21,7 @@ export type DetermineNextVersionOptions = {
 	nextVersion: string | undefined;
 	releaseType: ChangelogReleaseType;
 	acceptSuggestedVersion?: boolean;
-	strict?: boolean;
+	disableFilesystemOperations?: boolean;
 };
 
 /**
@@ -36,14 +36,18 @@ export type DetermineNextVersionOptions = {
 export async function determineNextVersion( options: DetermineNextVersionOptions ): Promise<string> {
 	const { sections, currentVersion, packageName, nextVersion: requestedVersion, releaseType } = options;
 
-	const normalizeVersion = options.strict;
-	const nextVersion = normalizeVersion && requestedVersion ? semver.valid( requestedVersion )! : requestedVersion;
+	const nextVersion = requestedVersion ? semver.valid( requestedVersion ) : undefined;
+	// Nightly consumers use a synthetic version solely for the Markdown preview.
+	if ( options.disableFilesystemOperations && nextVersion?.startsWith( '0.0.0-' ) ) {
+		return nextVersion;
+	}
+
 	const areErrorsPresent = !!sections.invalid.entries.length;
 	const areWarningsPresent = Object.values( sections ).some( section =>
 		section.entries.some( entry => entry.data.validations && entry.data.validations.length > 0 )
 	);
 
-	const shouldRejectInvalidEntries = options.acceptSuggestedVersion || ( options.strict && nextVersion );
+	const shouldRejectInvalidEntries = options.acceptSuggestedVersion || nextVersion;
 
 	if ( shouldRejectInvalidEntries && ( areErrorsPresent || areWarningsPresent ) ) {
 		throw new InternalError( 'Invalid changelog entries detected. Fix the entries before running without prompts.' );
@@ -51,12 +55,6 @@ export async function determineNextVersion( options: DetermineNextVersionOptions
 
 	if ( nextVersion ) {
 		logInfo( `○ ${ styleText( 'cyan', `Determined the next version to be ${ nextVersion }.` ) }` );
-
-		const isLegacyNightlyVersion = !options.strict && nextVersion.startsWith( '0.0.0-' );
-
-		if ( isLegacyNightlyVersion ) {
-			return nextVersion;
-		}
 
 		const validationResult = await validateInputVersion( {
 			newVersion: nextVersion,
@@ -82,9 +80,9 @@ export async function determineNextVersion( options: DetermineNextVersionOptions
 	const releaseChannel = detectReleaseChannel( currentVersion, releaseType === 'prerelease-promote' );
 
 	if ( options.acceptSuggestedVersion ) {
-		const suggestedVersion = getSuggestedVersion( bumpType, currentVersion, releaseChannel, releaseType );
+		const suggestedVersion = getSuggestedVersion( bumpType, currentVersion, releaseChannel );
 
-		if ( !suggestedVersion || !semver.gt( suggestedVersion, currentVersion ) ) {
+		if ( !suggestedVersion ) {
 			throw new InternalError( `Cannot suggest a newer version for "${ currentVersion }" and release type "${ releaseType }".` );
 		}
 
@@ -112,5 +110,5 @@ export async function determineNextVersion( options: DetermineNextVersionOptions
 		displayValidationWarning: areErrorsPresent || areWarningsPresent
 	} );
 
-	return normalizeVersion ? semver.valid( userProvidedVersion )! : userProvidedVersion;
+	return semver.valid( userProvidedVersion )!;
 }

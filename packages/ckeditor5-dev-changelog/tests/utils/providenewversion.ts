@@ -188,13 +188,14 @@ describe( 'provideNewVersion()', () => {
 				bumpType: 'minor',
 				releaseType: 'latest',
 				releaseChannel: 'alpha',
-				version: '1.0.0-alpha.0'
+				version: '1.0.1-alpha.0'
 			} );
 
 			const promptCall = vi.mocked( inquirer.prompt ).mock.calls[ 0 ]?.[ 0 ] as any;
-			expect( promptCall[ 0 ].default ).toBe( '1.0.0' );
+			expect( promptCall[ 0 ].default ).toBe( '1.1.0' );
 			expect( promptCall[ 0 ].choices ).toEqual( [
-				{ name: '1.0.0', value: '1.0.0' },
+				{ name: '1.1.0', value: '1.1.0' },
+				{ name: '1.0.1', value: '1.0.1' },
 				{ name: 'Custom...', value: 'custom' }
 			] );
 		} );
@@ -205,13 +206,14 @@ describe( 'provideNewVersion()', () => {
 				bumpType: 'major',
 				releaseType: 'latest',
 				releaseChannel: 'alpha',
-				version: '1.0.0-alpha.0'
+				version: '1.1.0-alpha.0'
 			} );
 
 			const promptCall = vi.mocked( inquirer.prompt ).mock.calls[ 0 ]?.[ 0 ] as any;
-			expect( promptCall[ 0 ].default ).toBe( '1.0.0' );
+			expect( promptCall[ 0 ].default ).toBe( '2.0.0' );
 			expect( promptCall[ 0 ].choices ).toEqual( [
-				{ name: '1.0.0', value: '1.0.0' },
+				{ name: '2.0.0', value: '2.0.0' },
+				{ name: '1.1.0', value: '1.1.0' },
 				{ name: 'Custom...', value: 'custom' }
 			] );
 		} );

@@ -19,7 +19,7 @@ import { moveChangelogEntryFiles } from '../../src/utils/movechangelogentryfiles
 import { logInfo } from '../../src/utils/loginfo.js';
 import { displayChanges } from '../../src/utils/displaychanges.js';
 import { composeChangelog } from '../../src/utils/composechangelog.js';
-import { ensureCleanWorkingTrees } from '../../src/utils/ensurecleanworkingtrees.js';
+import { ensureEmptyGitIndexes } from '../../src/utils/ensureemptygitindexes.js';
 import { commitChanges } from '../../src/utils/commitchanges.js';
 import { SECTIONS } from '../../src/utils/constants.js';
 import { InternalError } from '../../src/utils/internalerror.js';
@@ -44,7 +44,7 @@ vi.mock( '../../src/utils/loginfo.js' );
 vi.mock( '../../src/utils/displaychanges.js' );
 vi.mock( '../../src/utils/composechangelog.js' );
 vi.mock( '../../src/utils/commitchanges.js' );
-vi.mock( '../../src/utils/ensurecleanworkingtrees.js' );
+vi.mock( '../../src/utils/ensureemptygitindexes.js' );
 vi.mock( 'node:util', async importOriginal => ( {
 	...await importOriginal(),
 	styleText: vi.fn( ( _style, text ) => text )
@@ -468,11 +468,11 @@ describe( 'generateChangelog()', () => {
 			npmPackageToCheck: 'ckeditor5-dev'
 		} );
 
-		expect( determineNextVersion ).toHaveBeenCalledWith( {
+		expect( determineNextVersion ).toHaveBeenCalledWith( expect.objectContaining( {
 			sections: expect.any( Object ),
 			currentVersion: '1.0.0',
 			packageName: 'ckeditor5-dev'
-		} );
+		} ) );
 	} );
 
 	it( 'commits the removed the entry files and the updated changelog file', async () => {
@@ -670,7 +670,7 @@ describe( 'generateChangelog()', () => {
 		const logError = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 		vi.mocked( parseChangelogEntries ).mockResolvedValue( [] );
 
-		await generateChangelog( { ...defaultOptions, strict: true } );
+		await generateChangelog( { ...defaultOptions } );
 
 		expect( logError ).toHaveBeenCalledWith( expect.stringContaining( 'No changelog entries found' ) );
 		expect( exit ).toHaveBeenCalledWith( 1 );
@@ -712,20 +712,13 @@ describe( 'generateChangelog()', () => {
 
 		vi.mocked( findChangelogEntryPaths ).mockResolvedValue( [ main!, external, emptyExternal ] );
 
-		await generateChangelog( { ...defaultOptions, strict: true, acceptSuggestedVersion: true } );
+		await generateChangelog( { ...defaultOptions, acceptSuggestedVersion: true } );
 
-		expect( ensureCleanWorkingTrees ).toHaveBeenCalledWith( [ main, external ] );
-		expect( ensureCleanWorkingTrees ).toHaveBeenCalledBefore( vi.mocked( removeChangelogEntryFiles ) );
+		expect( ensureEmptyGitIndexes ).toHaveBeenCalledWith( [ main, external ] );
+		expect( ensureEmptyGitIndexes ).toHaveBeenCalledBefore( vi.mocked( removeChangelogEntryFiles ) );
 		expect( determineNextVersion ).toHaveBeenCalledWith(
 			expect.objectContaining( { releaseType: 'latest', acceptSuggestedVersion: true } )
 		);
-	} );
-
-	it( 'keeps an empty run a no-op for API callers outside strict mode', async () => {
-		vi.mocked( parseChangelogEntries ).mockResolvedValue( [] );
-
-		await expect( generateChangelog( defaultOptions ) ).resolves.toBeUndefined();
-		expect( modifyChangelog ).not.toHaveBeenCalled();
 	} );
 
 	it.each( [ undefined, '1.0.0-beta.0', '1.0.0' ] )( 'passes a promotion with target %s to version selection', async nextVersion => {
@@ -777,18 +770,18 @@ describe( 'generateChangelog()', () => {
 		);
 
 		it( 'reports an invalid explicit version before collecting any entries', async () => {
-			await generateChangelog( { ...defaultOptions, strict: true, nextVersion: 'invalid' } );
+			await generateChangelog( { ...defaultOptions, nextVersion: 'invalid' } );
 
 			expect( consoleMock ).toHaveBeenCalledWith( expect.stringContaining( 'Please provide a valid version.' ) );
 			expect( findChangelogEntryPaths ).not.toHaveBeenCalled();
 		} );
 
-		it( 'reports an invalid current version in strict mode', async () => {
+		it( 'reports an invalid current version', async () => {
 			vi.mocked( workspaces.getPackageJson ).mockImplementation( () =>
 				Promise.resolve( { version: 'invalid', name: 'test-package' } ) as any
 			);
 
-			await generateChangelog( { ...defaultOptions, strict: true } );
+			await generateChangelog( { ...defaultOptions } );
 
 			expect( consoleMock ).toHaveBeenCalledWith( expect.stringContaining( 'Invalid current version in package.json' ) );
 		} );

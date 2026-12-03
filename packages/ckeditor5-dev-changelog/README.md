@@ -55,7 +55,7 @@ The function returns `null` when there are no entries and throws for invalid inp
 
 ### Preparing releases without a terminal
 
-In the CKEditor 5 development tools repository, select a branch and run `pnpm run release:prepare-changelog --next-version X.Y.Z`. Use `--yes` to accept the suggestion for a stable release or combine it with `--release-type prerelease` for a prerelease. Use `--dry-run` to inspect the changelog without writing files.
+In the CKEditor 5 development tools repository, select a branch and run `pnpm run release:prepare-changelog --next-version X.Y.Z`. Use `--yes` to accept the suggestion for a stable release or combine it with `--release-type prerelease` for a prerelease. Use `--dry-run` to inspect the changelog without writing files. Choose either `--next-version` or `--yes`. Unstage any staged files before writing a changelog.
 
 Both APIs accept `allowBreakingChanges: false`. Use `--no-breaking-changes` with the CLI. This also applies when you supply an explicit version. A write with no pending entries, a cancelled run or a failed commit exits with a non-zero status.
 

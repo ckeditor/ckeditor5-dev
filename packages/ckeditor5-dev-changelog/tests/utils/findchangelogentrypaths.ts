@@ -3,7 +3,7 @@
  * For licensing, see LICENSE.md.
  */
 
-import fs from 'node:fs/promises';
+import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { workspaces } from '@ckeditor/ckeditor5-dev-utils';
@@ -17,6 +17,16 @@ vi.mock( '@ckeditor/ckeditor5-dev-utils' );
 
 describe( 'findChangelogEntryPaths()', () => {
 	beforeEach( () => {
+		const stat = fs.stat.bind( fs );
+
+		vi.spyOn( fs, 'stat' ).mockImplementation( ( filename, options ) => {
+			if ( String( filename ).startsWith( '/mock/' ) ) {
+				return Promise.resolve( { isDirectory: () => true } as any );
+			}
+
+			return stat( filename, options );
+		} );
+
 		vi.mocked( workspaces.getRepositoryUrl ).mockImplementation( ( ( cwd: string, options: object ) => {
 			expect( options ).to.haveOwnProperty( 'async', true );
 
@@ -44,22 +54,19 @@ describe( 'findChangelogEntryPaths()', () => {
 
 			await expect( findChangelogEntryPaths( {
 				cwd,
-				externalRepositories: [],
-				failOnReadError: true
+				externalRepositories: []
 			} ) ).resolves.toEqual( [ expect.objectContaining( { filePaths: [] } ) ] );
 
 			await fs.writeFile( directory, '' );
 
 			await expect( findChangelogEntryPaths( {
 				cwd,
-				externalRepositories: [],
-				failOnReadError: true
+				externalRepositories: []
 			} ) ).rejects.toThrow( 'to be a directory' );
 
 			await expect( findChangelogEntryPaths( {
 				cwd: directory,
-				externalRepositories: [],
-				failOnReadError: true
+				externalRepositories: []
 			} ) ).rejects.toMatchObject( { code: 'ENOTDIR' } );
 
 			await fs.unlink( directory );
@@ -74,8 +81,7 @@ describe( 'findChangelogEntryPaths()', () => {
 
 			await expect( findChangelogEntryPaths( {
 				cwd,
-				externalRepositories: [],
-				failOnReadError: true
+				externalRepositories: []
 			} ) ).resolves.toEqual( [ expect.objectContaining( { filePaths: [] } ) ] );
 
 			vi.mocked( glob ).mockImplementation( async ( _, options ) => {
@@ -88,8 +94,7 @@ describe( 'findChangelogEntryPaths()', () => {
 
 			await expect( findChangelogEntryPaths( {
 				cwd,
-				externalRepositories: [],
-				failOnReadError: true
+				externalRepositories: []
 			} ) ).rejects.toMatchObject( { code: 'ENOTDIR' } );
 		} finally {
 			await fs.rm( cwd, { recursive: true, force: true } );
@@ -151,9 +156,9 @@ describe( 'findChangelogEntryPaths()', () => {
 		] );
 
 		expect( glob ).toHaveBeenCalledTimes( 3 );
-		expect( glob ).toHaveBeenCalledWith( '**/*.md', { cwd: '/mock/current/.changelog', absolute: true } );
-		expect( glob ).toHaveBeenCalledWith( '**/*.md', { cwd: '/mock/repo1/.changelog', absolute: true } );
-		expect( glob ).toHaveBeenCalledWith( '**/*.md', { cwd: '/mock/repo2/.changelog', absolute: true } );
+		expect( glob ).toHaveBeenCalledWith( '**/*.md', expect.objectContaining( { cwd: '/mock/current/.changelog', absolute: true } ) );
+		expect( glob ).toHaveBeenCalledWith( '**/*.md', expect.objectContaining( { cwd: '/mock/repo1/.changelog', absolute: true } ) );
+		expect( glob ).toHaveBeenCalledWith( '**/*.md', expect.objectContaining( { cwd: '/mock/repo2/.changelog', absolute: true } ) );
 	} );
 
 	it( 'should return only local changeset files if there are no external repositories', async () => {
@@ -180,7 +185,7 @@ describe( 'findChangelogEntryPaths()', () => {
 		] );
 
 		expect( glob ).toHaveBeenCalledTimes( 1 );
-		expect( glob ).toHaveBeenCalledWith( '**/*.md', { cwd: '/mock/current/.changelog', absolute: true } );
+		expect( glob ).toHaveBeenCalledWith( '**/*.md', expect.objectContaining( { cwd: '/mock/current/.changelog', absolute: true } ) );
 	} );
 
 	it( 'should return only external changeset files if there are no local files', async () => {
@@ -226,8 +231,8 @@ describe( 'findChangelogEntryPaths()', () => {
 		] );
 
 		expect( glob ).toHaveBeenCalledTimes( 2 );
-		expect( glob ).toHaveBeenCalledWith( '**/*.md', { cwd: '/mock/current/.changelog', absolute: true } );
-		expect( glob ).toHaveBeenCalledWith( '**/*.md', { cwd: '/mock/repo1/.changelog', absolute: true } );
+		expect( glob ).toHaveBeenCalledWith( '**/*.md', expect.objectContaining( { cwd: '/mock/current/.changelog', absolute: true } ) );
+		expect( glob ).toHaveBeenCalledWith( '**/*.md', expect.objectContaining( { cwd: '/mock/repo1/.changelog', absolute: true } ) );
 	} );
 
 	it( 'should return an empty array when no changeset files exist in any repository', async () => {
@@ -345,7 +350,7 @@ describe( 'findChangelogEntryPaths()', () => {
 			}
 		] );
 
-		expect( glob ).toHaveBeenCalledWith( '**/*.md', { cwd: '/mock/current/.changelog', absolute: true } );
+		expect( glob ).toHaveBeenCalledWith( '**/*.md', expect.objectContaining( { cwd: '/mock/current/.changelog', absolute: true } ) );
 	} );
 
 	it( 'should use *.md glob pattern when includeAllChannels is false', async () => {
@@ -389,8 +394,8 @@ describe( 'findChangelogEntryPaths()', () => {
 			}
 		] );
 
-		expect( glob ).toHaveBeenCalledWith( '*.md', { cwd: '/mock/current/.changelog', absolute: true } );
-		expect( glob ).toHaveBeenCalledWith( '*.md', { cwd: '/mock/repo1/.changelog', absolute: true } );
+		expect( glob ).toHaveBeenCalledWith( '*.md', expect.objectContaining( { cwd: '/mock/current/.changelog', absolute: true } ) );
+		expect( glob ).toHaveBeenCalledWith( '*.md', expect.objectContaining( { cwd: '/mock/repo1/.changelog', absolute: true } ) );
 	} );
 
 	describe( 'linkFilter callback', () => {

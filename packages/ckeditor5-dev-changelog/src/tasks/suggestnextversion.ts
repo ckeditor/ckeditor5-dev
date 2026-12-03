@@ -12,6 +12,7 @@ import { getSuggestedVersion } from '../utils/getsuggestedversion.js';
 import { getVersionBump } from '../utils/getversionbump.js';
 import { InternalError } from '../utils/internalerror.js';
 import { readChangelogEntries } from '../utils/readchangelogentries.js';
+import { validateReleaseOptions } from '../utils/validatereleaseoptions.js';
 import type { ChangelogReleaseType, RepositoryConfig, SectionName } from '../types.js';
 
 type RepositoryPaths = Pick<RepositoryConfig, 'cwd' | 'packagesDirectory'>;
@@ -38,20 +39,9 @@ export async function suggestNextVersion( options: SuggestNextVersionOptions ): 
 	} = options;
 	const { version: currentVersion } = await workspaces.getPackageJson( cwd, { async: true } );
 
-	if ( !semver.valid( currentVersion ) ) {
-		throw new InternalError( `Invalid current version in package.json for "${ cwd }".` );
-	}
+	validateReleaseOptions( currentVersion, releaseType );
 
-	const isPromotion = releaseType === 'prerelease-promote';
-
-	if ( isPromotion ) {
-		const [ currentChannel ] = semver.prerelease( currentVersion ) || [];
-
-		if ( currentChannel !== 'alpha' && currentChannel !== 'beta' ) {
-			throw new InternalError( 'Only an alpha or beta release can be promoted to another prerelease channel.' );
-		}
-	}
-
+	// A missing checkout must fail even when there are no changelog entries.
 	await Promise.all( externalRepositories.map( repository => workspaces.getPackageJson( repository.cwd, { async: true } ) ) );
 
 	const isSinglePackage = packagesDirectory === null;
@@ -61,7 +51,6 @@ export async function suggestNextVersion( options: SuggestNextVersionOptions ): 
 		isSinglePackage,
 		releaseType,
 		allowBreakingChanges,
-		failOnReadError: true,
 		resolveRepositoryUrls: false
 	} );
 
@@ -86,8 +75,8 @@ export async function suggestNextVersion( options: SuggestNextVersionOptions ): 
 	}
 
 	const bumpType = getVersionBump( sections, releaseType );
-	const channel = detectReleaseChannel( currentVersion, isPromotion );
-	const version = semver.valid( getSuggestedVersion( bumpType, currentVersion, channel, releaseType ) );
+	const channel = detectReleaseChannel( currentVersion, releaseType === 'prerelease-promote' );
+	const version = semver.valid( getSuggestedVersion( bumpType, currentVersion, channel ) );
 
 	if ( !version ) {
 		throw new InternalError( `Cannot suggest a newer version for "${ currentVersion }" and release type "${ releaseType }".` );

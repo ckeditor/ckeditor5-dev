@@ -4,18 +4,9 @@
  */
 
 import semver, { type ReleaseType } from 'semver';
-import type { ChangelogReleaseType, ReleaseChannel } from '../types.js';
+import type { ReleaseChannel } from '../types.js';
 
-export function getSuggestedVersion(
-	bumpType: ReleaseType,
-	version: string,
-	releaseChannel: ReleaseChannel,
-	releaseType: ChangelogReleaseType
-): string | null {
-	if ( releaseType === 'latest' && semver.prerelease( version ) ) {
-		return semver.inc( version, 'release' );
-	}
-
+export function getSuggestedVersion( bumpType: ReleaseType, version: string, releaseChannel: ReleaseChannel ): string | null {
 	if ( bumpType === 'prerelease' ) {
 		return releaseChannel === 'latest' ?
 			semver.inc( version, 'premajor', 'alpha' ) :

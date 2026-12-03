@@ -5,7 +5,6 @@
 
 import { styleText } from 'node:util';
 import { format } from 'date-fns';
-import semver from 'semver';
 import { workspaces } from '@ckeditor/ckeditor5-dev-utils';
 import { groupEntriesBySection } from './groupentriesbysection.js';
 import { displayChanges } from './displaychanges.js';
@@ -23,7 +22,8 @@ import { commitChanges } from './commitchanges.js';
 import { InternalError } from './internalerror.js';
 import { promptReleaseType } from './promptreleasetype.js';
 import { getReleaseType } from './getreleasetype.js';
-import { ensureCleanWorkingTrees } from './ensurecleanworkingtrees.js';
+import { ensureEmptyGitIndexes } from './ensureemptygitindexes.js';
+import { validateReleaseOptions } from './validatereleaseoptions.js';
 import type { ConfigBase, GenerateChangelogEntryPoint, MonoRepoConfigBase } from '../types.js';
 import { UserAbortError } from './useraborterror.js';
 
@@ -52,7 +52,6 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		releaseType: requestedReleaseType,
 		acceptSuggestedVersion,
 		allowBreakingChanges,
-		strict,
 		packagesDirectory,
 		isSinglePackage,
 		transformScope,
@@ -68,15 +67,7 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 
 	const { version: currentVersion, name: rootPackageName } = await workspaces.getPackageJson( cwd, { async: true } );
 
-	if ( strict ) {
-		if ( !semver.valid( currentVersion ) ) {
-			throw new InternalError( `Invalid current version in package.json for "${ cwd }".` );
-		}
-
-		if ( nextVersion !== undefined && !semver.valid( nextVersion ) ) {
-			throw new InternalError( 'Please provide a valid version.' );
-		}
-	}
+	validateReleaseOptions( currentVersion, requestedReleaseType, nextVersion );
 
 	const packagesMetadata = await findPackages( {
 		cwd,
@@ -84,19 +75,6 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		shouldIgnoreRootPackage,
 		externalRepositories
 	} );
-
-	if ( requestedReleaseType === 'prerelease-promote' ) {
-		const [ currentChannel ] = semver.prerelease( currentVersion ) || [];
-		const [ nextChannel ] = nextVersion ? semver.prerelease( nextVersion ) || [] : [];
-
-		if ( currentChannel !== 'alpha' && currentChannel !== 'beta' ) {
-			throw new InternalError( 'Only an alpha or beta release can be promoted to another prerelease channel.' );
-		}
-
-		if ( nextVersion && currentChannel === nextChannel ) {
-			throw new InternalError( 'Use the prerelease release type to continue on the current channel.' );
-		}
-	}
 
 	const defaultReleaseType = acceptSuggestedVersion ? 'latest' : undefined;
 	const releaseType = requestedReleaseType || ( nextVersion ?
@@ -111,8 +89,7 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		shouldSkipLinks,
 		isSinglePackage,
 		releaseType,
-		allowBreakingChanges,
-		...( ( strict || allowBreakingChanges === false ) && { failOnReadError: true } )
+		allowBreakingChanges
 	} );
 
 	const sectionsWithEntries = groupEntriesBySection( {
@@ -126,18 +103,18 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 	if ( !parsedChangesetFiles.length ) {
 		const message = 'No changelog entries found, so there is nothing to prepare a changelog from.';
 
-		if ( strict && !disableFilesystemOperations ) {
+		if ( !disableFilesystemOperations ) {
 			throw new InternalError( message );
 		}
 
 		logInfo( '' );
 		logInfo( styleText( 'bold', `ℹ️  ${ message }` ) );
 
-		return disableFilesystemOperations ? '' as any : undefined;
+		return '';
 	}
 
 	// Log changes in the console only when `nextVersion` is not provided.
-	if ( !nextVersion || strict ) {
+	if ( !nextVersion ) {
 		displayChanges( {
 			isSinglePackage,
 			transformScope,
@@ -150,8 +127,8 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		currentVersion,
 		nextVersion,
 		releaseType,
-		...( acceptSuggestedVersion && { acceptSuggestedVersion } ),
-		...( strict && { strict } ),
+		acceptSuggestedVersion,
+		disableFilesystemOperations,
 		sections: sectionsWithEntries,
 		packageName: shouldIgnoreRootPackage ? npmPackageToCheck! : rootPackageName
 	} );
@@ -177,9 +154,7 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		return newChangelog as any;
 	}
 
-	if ( strict ) {
-		await ensureCleanWorkingTrees( entryPaths.filter( entry => entry.isRoot || entry.filePaths.length ) );
-	}
+	await ensureEmptyGitIndexes( entryPaths.filter( entry => entry.isRoot || entry.filePaths.length ) );
 
 	let pathsToCommit = entryPaths;
 
