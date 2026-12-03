@@ -6,6 +6,7 @@
 import { styleText } from 'node:util';
 import semver, { type ReleaseType } from 'semver';
 import inquirer from 'inquirer';
+import { getSuggestedVersion } from './getsuggestedversion.js';
 import { logInfo } from './loginfo.js';
 import { UserAbortError } from './useraborterror.js';
 import type { ChangelogReleaseType, ReleaseChannel } from '../types.js';
@@ -96,7 +97,7 @@ function createVersionQuestion( options: Options ) {
 		default: suggestedVersion,
 		message,
 		prefix: ' '.repeat( indentLevel * CLI_INDENT_SIZE ) + styleText( 'cyan', '?' ),
-		choices: getChoices( { version, bumpType, releaseChannel, releaseType } )
+		choices: getChoices( { version, bumpType, releaseChannel, releaseType, suggestedVersion } )
 	}, {
 		type: 'input',
 		name: 'customVersion',
@@ -108,36 +109,25 @@ function createVersionQuestion( options: Options ) {
 	} ];
 }
 
-function getSuggestedVersion( bumpType: ReleaseType, version: string, releaseChannel: ReleaseChannel ) {
-	if ( bumpType === 'prerelease' && releaseChannel !== 'latest' ) {
-		return semver.inc( version, bumpType, releaseChannel );
-	} else if ( bumpType === 'prerelease' && releaseChannel === 'latest' ) {
-		// Using 'premajor` and `alpha` channel for a case, when introducing a prerelease for the next major.
-		// E.g. 1.0.0 -> 2.0.0-alpha.0.
-
-		return semver.inc( version, 'premajor', 'alpha' );
-	} else {
-		return semver.inc( version, bumpType );
-	}
-}
-
 function getChoices( {
 	version,
 	bumpType,
 	releaseChannel,
-	releaseType
+	releaseType,
+	suggestedVersion
 }: {
 	version: string;
 	bumpType: ReleaseType;
 	releaseChannel: ReleaseChannel;
 	releaseType: ChangelogReleaseType;
+	suggestedVersion: string;
 } ) {
 	const proposedVersions: Array<string> = [];
 	const preReleaseChannels = [ 'alpha', 'beta', 'rc' ];
 	const validPromotionChannels = preReleaseChannels.filter( ( value, index, array ) => index >= array.indexOf( releaseChannel ) );
 
 	// 6.0.0 => Latest (stable) release (7.0.0 | 6.1.0 | 6.0.1)
-	if ( bumpType !== 'prerelease' && releaseType === 'latest' && releaseChannel === 'latest' ) {
+	if ( releaseType === 'latest' && releaseChannel === 'latest' ) {
 		proposedVersions.push(
 			semver.inc( version, 'major' )!,
 			semver.inc( version, 'minor' )!,
@@ -155,10 +145,8 @@ function getChoices( {
 	}
 
 	// 6.0.0-alpha.0 => Latest (stable) release (6.0.0)
-	if ( bumpType !== 'prerelease' && releaseType === 'latest' && preReleaseChannels.includes( releaseChannel ) ) {
-		proposedVersions.push(
-			semver.inc( version, 'release' )!
-		);
+	if ( releaseType === 'latest' && preReleaseChannels.includes( releaseChannel ) ) {
+		proposedVersions.push( suggestedVersion, semver.inc( version, 'release' )! );
 	}
 
 	// 6.0.0-alpha.0 => Pre-release continuation (6.0.0-alpha.1)
@@ -176,7 +164,7 @@ function getChoices( {
 	}
 
 	return [
-		...proposedVersions.map( proposedVersion => ( { name: proposedVersion, value: proposedVersion } ) ),
+		...[ ...new Set( proposedVersions ) ].map( proposedVersion => ( { name: proposedVersion, value: proposedVersion } ) ),
 		{ name: 'Custom...', value: 'custom' }
 	];
 }

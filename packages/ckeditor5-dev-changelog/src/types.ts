@@ -14,6 +14,21 @@ export type ConfigBase = RepositoryConfig & {
 	nextVersion?: string;
 
 	/**
+	 * Selects the release type without a prompt. An explicit next version determines the release type by default.
+	 */
+	releaseType?: ChangelogReleaseType;
+
+	/**
+	 * Uses the suggested version without a prompt. Defaults to a stable release.
+	 */
+	acceptSuggestedVersion?: boolean;
+
+	/**
+	 * Whether breaking changes are allowed in the pending entries. Defaults to true.
+	 */
+	allowBreakingChanges?: boolean;
+
+	/**
 	 * Array of external repository configurations to include in the changelog.
 	 */
 	externalRepositories?: Array<RepositoryConfig>;

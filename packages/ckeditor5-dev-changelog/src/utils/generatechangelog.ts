@@ -12,8 +12,7 @@ import { modifyChangelog } from './modifychangelog.js';
 import { determineNextVersion } from './determinenextversion.js';
 import { findPackages } from './findpackages.js';
 import { composeReleaseSummary } from './composereleasesummary.js';
-import { findChangelogEntryPaths } from './findchangelogentrypaths.js';
-import { parseChangelogEntries } from './parsechangelogentries.js';
+import { readChangelogEntries } from './readchangelogentries.js';
 import { filterVisibleSections } from './filtervisiblesections.js';
 import { logInfo } from './loginfo.js';
 import { composeChangelog } from './composechangelog.js';
@@ -23,6 +22,8 @@ import { commitChanges } from './commitchanges.js';
 import { InternalError } from './internalerror.js';
 import { promptReleaseType } from './promptreleasetype.js';
 import { getReleaseType } from './getreleasetype.js';
+import { ensureEmptyGitIndexes } from './ensureemptygitindexes.js';
+import { validateReleaseOptions } from './validatereleaseoptions.js';
 import type { ConfigBase, GenerateChangelogEntryPoint, MonoRepoConfigBase } from '../types.js';
 import { UserAbortError } from './useraborterror.js';
 
@@ -48,6 +49,9 @@ type GenerateChangelogConfig = ConfigBase & MonoRepoConfigBase & { isSinglePacka
 const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options => {
 	const {
 		nextVersion,
+		releaseType: requestedReleaseType,
+		acceptSuggestedVersion,
+		allowBreakingChanges,
 		packagesDirectory,
 		isSinglePackage,
 		transformScope,
@@ -63,6 +67,8 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 
 	const { version: currentVersion, name: rootPackageName } = await workspaces.getPackageJson( cwd, { async: true } );
 
+	validateReleaseOptions( currentVersion, requestedReleaseType, nextVersion );
+
 	const packagesMetadata = await findPackages( {
 		cwd,
 		packagesDirectory,
@@ -70,17 +76,22 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		externalRepositories
 	} );
 
-	const releaseType = nextVersion ? getReleaseType( currentVersion, nextVersion ) : await promptReleaseType( currentVersion );
+	const defaultReleaseType = acceptSuggestedVersion ? 'latest' : undefined;
+	const releaseType = requestedReleaseType || ( nextVersion ?
+		getReleaseType( currentVersion, nextVersion ) :
+		defaultReleaseType || await promptReleaseType( currentVersion )
+	);
 
-	const entryPaths = await findChangelogEntryPaths( {
+	const { paths: entryPaths, entries: parsedChangesetFiles } = await readChangelogEntries( {
 		cwd,
 		externalRepositories,
 		linkFilter,
 		shouldSkipLinks,
-		includeSubdirectories: releaseType === 'latest' || releaseType === 'prerelease-promote'
+		isSinglePackage,
+		releaseType,
+		allowBreakingChanges
 	} );
 
-	const parsedChangesetFiles = await parseChangelogEntries( entryPaths, isSinglePackage );
 	const sectionsWithEntries = groupEntriesBySection( {
 		packagesMetadata,
 		transformScope,
@@ -90,10 +101,16 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 
 	// Exit when no changelog entries exist.
 	if ( !parsedChangesetFiles.length ) {
-		logInfo( '' );
-		logInfo( styleText( 'bold', 'ℹ️  No changelog entries found, so there is nothing to prepare a changelog from.' ) );
+		const message = 'No changelog entries found, so there is nothing to prepare a changelog from.';
 
-		return disableFilesystemOperations ? '' : undefined;
+		if ( !disableFilesystemOperations ) {
+			throw new InternalError( message );
+		}
+
+		logInfo( '' );
+		logInfo( styleText( 'bold', `ℹ️  ${ message }` ) );
+
+		return '';
 	}
 
 	// Log changes in the console only when `nextVersion` is not provided.
@@ -110,6 +127,8 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		currentVersion,
 		nextVersion,
 		releaseType,
+		acceptSuggestedVersion,
+		disableFilesystemOperations,
 		sections: sectionsWithEntries,
 		packageName: shouldIgnoreRootPackage ? npmPackageToCheck! : rootPackageName
 	} );
@@ -135,6 +154,8 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		return newChangelog as any;
 	}
 
+	await ensureEmptyGitIndexes( entryPaths.filter( entry => entry.isRoot || entry.filePaths.length ) );
+
 	let pathsToCommit = entryPaths;
 
 	// Handle changelog entry files based on release type.
@@ -157,16 +178,14 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
  * Entry point for generating a changelog with error handling.
  *
  * This wrapper ensures that:
- * * Interruptions from the user (e.g., Ctrl+C or intentional aborts) exit silently with code 0.
+ * * Interruptions from the user (e.g., Ctrl+C or intentional aborts) exit with code 1.
  * * Expected and unexpected internal errors are logged to the console and exit with code 1.
  * * Other unexpected errors are re-thrown for higher-level handling.
  */
 export const generateChangelog: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options => {
 	return main( options )
 		.catch( error => {
-			if ( isExpectedError( error ) ) {
-				process.exit( 0 );
-			} else if ( !( error instanceof InternalError ) ) {
+			if ( !( error instanceof InternalError || isExpectedError( error ) ) ) {
 				throw error;
 			} else {
 				console.error( styleText( 'red', 'Error: ' + error.message ) );
