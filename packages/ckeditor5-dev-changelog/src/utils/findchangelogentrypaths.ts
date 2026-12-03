@@ -17,7 +17,6 @@ type FindChangelogEntryPathsOptions = {
 	linkFilter?: LinkFilter;
 	shouldSkipLinks?: boolean;
 	includeSubdirectories?: boolean;
-	failOnReadError?: boolean;
 	resolveRepositoryUrls?: boolean;
 };
 
@@ -25,13 +24,13 @@ type FindChangelogEntryPathsOptions = {
  * Gathers changelog entry file paths (Markdown files) from the main repository and any configured external repositories.
  */
 export async function findChangelogEntryPaths( options: FindChangelogEntryPathsOptions ): Promise<Array<ChangesetPathsWithGithubUrl>> {
-	const { cwd, externalRepositories, includeSubdirectories = true, failOnReadError = false, resolveRepositoryUrls = true } = options;
+	const { cwd, externalRepositories, includeSubdirectories = true, resolveRepositoryUrls = true } = options;
 	const globPattern = includeSubdirectories ? '**/*.md' : '*.md';
 
 	return AsyncArray
 		.from( Promise.resolve( externalRepositories ) )
 		.map( async repo => {
-			const changesetGlob = await findEntries( globPattern, repo.cwd, failOnReadError );
+			const changesetGlob = await findEntries( globPattern, repo.cwd );
 
 			return {
 				filePaths: changesetGlob.map( p => upath.normalize( p ) ),
@@ -42,7 +41,7 @@ export async function findChangelogEntryPaths( options: FindChangelogEntryPathsO
 			};
 		} )
 		.then( async externalResults => {
-			const mainChangesetGlob = await findEntries( globPattern, cwd, failOnReadError );
+			const mainChangesetGlob = await findEntries( globPattern, cwd );
 
 			const mainEntry = {
 				filePaths: mainChangesetGlob.map( p => upath.normalize( p ) ),
@@ -56,12 +55,8 @@ export async function findChangelogEntryPaths( options: FindChangelogEntryPathsO
 		} );
 }
 
-async function findEntries( pattern: string, cwd: string, failOnReadError: boolean ): Promise<Array<string>> {
+async function findEntries( pattern: string, cwd: string ): Promise<Array<string>> {
 	const globOptions = { cwd: upath.join( cwd, CHANGESET_DIRECTORY ), absolute: true };
-
-	if ( !failOnReadError ) {
-		return glob( pattern, globOptions );
-	}
 
 	const directory = await fs.promises.stat( globOptions.cwd ).catch( ( error: NodeJS.ErrnoException ) => {
 		if ( error.code !== 'ENOENT' ) {

@@ -29,11 +29,6 @@ export type ConfigBase = RepositoryConfig & {
 	allowBreakingChanges?: boolean;
 
 	/**
-	 * Requires clean working trees for writes, rejects empty writes and checks entries when a version is provided.
-	 */
-	strict?: boolean;
-
-	/**
 	 * Array of external repository configurations to include in the changelog.
 	 */
 	externalRepositories?: Array<RepositoryConfig>;

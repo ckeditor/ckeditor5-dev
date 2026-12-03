@@ -8,9 +8,9 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ensureCleanWorkingTrees } from '../../src/utils/ensurecleanworkingtrees.js';
+import { ensureEmptyGitIndexes } from '../../src/utils/ensureemptygitindexes.js';
 
-describe( 'ensureCleanWorkingTrees()', () => {
+describe( 'ensureEmptyGitIndexes()', () => {
 	let directory: string;
 	let main: string;
 	let external: string;
@@ -29,24 +29,28 @@ describe( 'ensureCleanWorkingTrees()', () => {
 		const nested = path.join( main, 'nested' );
 
 		await fs.mkdir( nested );
-		await ensureCleanWorkingTrees( [ { cwd: main }, { cwd: nested }, { cwd: external } ] );
+		await ensureEmptyGitIndexes( [ { cwd: main }, { cwd: nested }, { cwd: external } ] );
 
 		expect( git( main, 'branch', '--show-current' ) ).toBe( 'base' );
 		expect( git( external, 'branch', '--show-current' ) ).toBe( 'base' );
 	} );
 
 	it( 'fails when a source directory belongs to no Git working tree', async () => {
-		await expect( ensureCleanWorkingTrees( [ { cwd: directory } ] ) ).rejects.toThrow( 'not a git repository' );
+		await expect( ensureEmptyGitIndexes( [ { cwd: directory } ] ) ).rejects.toThrow( 'not a git repository' );
 	} );
 
-	it( 'rejects a dirty Git root and keeps unrelated staged changes', async () => {
-		await ensureCleanWorkingTrees( [ { cwd: main } ] );
+	it( 'rejects staged files from anywhere in the Git root', async () => {
+		await ensureEmptyGitIndexes( [ { cwd: main } ] );
 		expect( git( main, 'branch', '--show-current' ) ).toBe( 'base' );
 
 		await fs.writeFile( path.join( main, 'unrelated.txt' ), 'Unrelated changes.' );
+		const nested = path.join( main, 'nested' );
+
+		await fs.mkdir( nested );
+		await ensureEmptyGitIndexes( [ { cwd: nested } ] );
 		git( main, 'add', 'unrelated.txt' );
 
-		await expect( ensureCleanWorkingTrees( [ { cwd: main } ] ) ).rejects.toThrow( 'must be clean' );
+		await expect( ensureEmptyGitIndexes( [ { cwd: nested } ] ) ).rejects.toThrow( 'Unstage changes' );
 		expect( git( main, 'diff', '--cached', '--name-only' ) ).toBe( 'unrelated.txt' );
 	} );
 

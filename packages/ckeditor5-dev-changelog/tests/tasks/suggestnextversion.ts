@@ -55,6 +55,16 @@ describe( 'suggestNextVersion()', () => {
 		await expect( suggestNextVersion( { ...options, allowBreakingChanges: false } ) ).rejects.toThrow( 'breaking.md' );
 	} );
 
+	it.each( [
+		[ '1.1.0-alpha.1', 'Major breaking change', '2.0.0' ],
+		[ '1.0.1-alpha.0', 'Feature', '1.1.0' ]
+	] )( 'uses entries to suggest a stable bump from %s', async ( currentVersion, type, expectedVersion ) => {
+		await writeManifest( directory, 'test-root', currentVersion );
+		await writeEntry( external, 'during-prerelease.md', type );
+
+		await expect( suggestNextVersion( options ) ).resolves.toBe( expectedVersion );
+	} );
+
 	it( 'blocks single-package breaking changes when requested', async () => {
 		await writeEntry( directory, 'breaking.md', 'Breaking change' );
 
@@ -69,9 +79,9 @@ describe( 'suggestNextVersion()', () => {
 		await expect( suggestNextVersion( { ...options, releaseType: 'prerelease' } ) ).resolves.toBe( '2.4.1-alpha.0' );
 		await expect( suggestNextVersion( { ...options, releaseType: 'prerelease-promote' } ) ).rejects.toThrow( 'Only an alpha or beta' );
 
-		await writeManifest( directory, 'test-root', '2.5.0-alpha.2' );
+		await writeManifest( directory, 'test-root', '2.4.1-alpha.2' );
 
-		await expect( suggestNextVersion( { ...options, releaseType: 'prerelease-promote' } ) ).resolves.toBe( '2.5.0-beta.0' );
+		await expect( suggestNextVersion( { ...options, releaseType: 'prerelease-promote' } ) ).resolves.toBe( '2.4.1-beta.0' );
 		await expect( suggestNextVersion( options ) ).resolves.toBe( '2.5.0' );
 	} );
 
