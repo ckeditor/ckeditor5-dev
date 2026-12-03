@@ -9,7 +9,7 @@ import { InternalError } from './internalerror.js';
 
 const execFileAsync = promisify( execFile );
 
-export async function prepareChangelogBranch( repositories: Array<{ cwd: string }>, branch?: string ): Promise<void> {
+export async function ensureCleanWorkingTrees( repositories: Array<{ cwd: string }> ): Promise<void> {
 	const roots = new Set( await Promise.all( repositories.map( async ( { cwd } ) => {
 		const { stdout } = await execFileAsync( 'git', [ 'rev-parse', '--show-toplevel' ], { cwd } );
 
@@ -21,22 +21,6 @@ export async function prepareChangelogBranch( repositories: Array<{ cwd: string 
 
 		if ( status ) {
 			throw new InternalError( `The working tree in "${ cwd }" must be clean before preparing the changelog.` );
-		}
-
-		if ( branch ) {
-			const { stdout: existingBranch } = await execFileAsync(
-				'git', [ 'for-each-ref', '--format=%(refname)', `refs/heads/${ branch }` ], { cwd }
-			);
-
-			if ( existingBranch ) {
-				throw new InternalError( `The branch "${ branch }" already exists in "${ cwd }".` );
-			}
-		}
-	}
-
-	if ( branch ) {
-		for ( const cwd of roots ) {
-			await execFileAsync( 'git', [ 'switch', '-c', branch ], { cwd } );
 		}
 	}
 }

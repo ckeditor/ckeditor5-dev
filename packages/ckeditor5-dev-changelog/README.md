@@ -36,15 +36,28 @@ await generateChangelogForSingleRepository( { /* options */ } );
 
 Review the types to see the available options.
 
+### Suggesting a release version
+
+Use `suggestNextVersion()` to calculate the next version from the root manifest and pending changelog entries. The default release type is stable. Set `packagesDirectory` to `null` for a single package.
+
+```ts
+import { suggestNextVersion } from '@ckeditor/ckeditor5-dev-changelog';
+
+const version = await suggestNextVersion( {
+	cwd: process.cwd(),
+	packagesDirectory: 'packages',
+	externalRepositories: [],
+	allowBreakingChanges: false
+} );
+```
+
+The function returns `null` when there are no entries and throws for invalid input. It reads local files without Git, a terminal or an npm registry request. Check the registry separately before publishing.
+
 ### Preparing releases without a terminal
 
-In the CKEditor 5 development tools repository, use `pnpm run release:prepare-changelog --yes` to prepare a stable changelog with the suggested version. Pass `--next-version X.Y.Z` to choose a version or `--release-type prerelease` with `--yes` to accept a prerelease suggestion.
+In the CKEditor 5 development tools repository, select a branch and run `pnpm run release:prepare-changelog --next-version X.Y.Z`. Use `--yes` to accept the suggestion for a stable release or combine it with `--release-type prerelease` for a prerelease. Use `--dry-run` to inspect the changelog without writing files.
 
-The script creates a `changelog_vX.Y.Z` branch before writing files. Start with a clean Git working tree and use `--no-branch` if you have already created the branch. A write with no pending entries, a cancelled run or a failed commit exits with a non-zero status.
-
-Use `pnpm run --silent release:prepare-changelog --dry-run --json` to read the suggested version, branch and changelog without writing files. The JSON result has `version`, `branch` and `changelog` fields. The result is `null` when there are no pending entries. A suggested version in a preview may already exist on npm.
-
-API consumers can pass `acceptSuggestedVersion: true` to accept the suggestion, or `preview: true` to get the same structured result without writing files. Branch creation is opt-in through `createBranch: true`.
+Both APIs accept `allowBreakingChanges: false`. Use `--no-breaking-changes` with the CLI. This also applies when you supply an explicit version. A write with no pending entries, a cancelled run or a failed commit exits with a non-zero status.
 
 ## Changelog
 

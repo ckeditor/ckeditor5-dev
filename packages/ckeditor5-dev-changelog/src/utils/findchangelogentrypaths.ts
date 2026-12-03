@@ -18,13 +18,14 @@ type FindChangelogEntryPathsOptions = {
 	shouldSkipLinks?: boolean;
 	includeSubdirectories?: boolean;
 	failOnReadError?: boolean;
+	resolveRepositoryUrls?: boolean;
 };
 
 /**
  * Gathers changelog entry file paths (Markdown files) from the main repository and any configured external repositories.
  */
 export async function findChangelogEntryPaths( options: FindChangelogEntryPathsOptions ): Promise<Array<ChangesetPathsWithGithubUrl>> {
-	const { cwd, externalRepositories, includeSubdirectories = true, failOnReadError = false } = options;
+	const { cwd, externalRepositories, includeSubdirectories = true, failOnReadError = false, resolveRepositoryUrls = true } = options;
 	const globPattern = includeSubdirectories ? '**/*.md' : '*.md';
 
 	return AsyncArray
@@ -34,7 +35,7 @@ export async function findChangelogEntryPaths( options: FindChangelogEntryPathsO
 
 			return {
 				filePaths: changesetGlob.map( p => upath.normalize( p ) ),
-				gitHubUrl: await workspaces.getRepositoryUrl( repo.cwd, { async: true } ),
+				gitHubUrl: resolveRepositoryUrls ? await workspaces.getRepositoryUrl( repo.cwd, { async: true } ) : '',
 				linkFilter: getLinkFilter( repo ),
 				cwd: repo.cwd,
 				isRoot: false
@@ -45,7 +46,7 @@ export async function findChangelogEntryPaths( options: FindChangelogEntryPathsO
 
 			const mainEntry = {
 				filePaths: mainChangesetGlob.map( p => upath.normalize( p ) ),
-				gitHubUrl: await workspaces.getRepositoryUrl( cwd, { async: true } ),
+				gitHubUrl: resolveRepositoryUrls ? await workspaces.getRepositoryUrl( cwd, { async: true } ) : '',
 				linkFilter: getLinkFilter( options ),
 				cwd,
 				isRoot: true
@@ -76,7 +77,7 @@ async function findEntries( pattern: string, cwd: string, failOnReadError: boole
 		throw new Error( `Expected "${ globOptions.cwd }" to be a directory.` );
 	}
 
-	// Glob normally treats unreadable directories as empty. Keep the error so a preview cannot suggest a partial release.
+	// Glob normally treats unreadable directories as empty. Keep the error so a release cannot use a partial list.
 	let readError: NodeJS.ErrnoException | undefined;
 	const fileSystem: FSOption = {
 		readdir( path, options, callback ) {

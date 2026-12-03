@@ -24,9 +24,9 @@ export type ConfigBase = RepositoryConfig & {
 	acceptSuggestedVersion?: boolean;
 
 	/**
-	 * Creates the changelog branch in each participating Git root before writing files. Disabled by default.
+	 * Whether breaking changes are allowed in the pending entries. Defaults to true.
 	 */
-	createBranch?: boolean;
+	allowBreakingChanges?: boolean;
 
 	/**
 	 * Requires clean working trees for writes, rejects empty writes and checks entries when a version is provided.
@@ -87,33 +87,15 @@ export type RepositoryConfig = {
 	shouldSkipLinks?: boolean;
 };
 
-export type ChangelogPreview = {
-	version: string;
-	branch: string;
-	changelog: string;
-};
-
-type ChangelogResult<T, P> = P extends true ?
-	ChangelogPreview | null :
-	T extends true ? string : void; // eslint-disable-line @typescript-eslint/no-invalid-void-type
-
-export type GenerateChangelogEntryPoint<K extends object> = <
-	T extends boolean | undefined = undefined,
-	P extends boolean | undefined = undefined
->(
+export type GenerateChangelogEntryPoint<K extends object> = <T extends boolean | undefined = undefined>(
 	config: K & {
 
 		/**
 		 * Controls whether changeset files will be deleted after generating changelog.
 		 */
 		disableFilesystemOperations?: T;
-
-		/**
-		 * Returns a structured preview or null when there are no entries. Implies a non-interactive dry run.
-		 */
-		preview?: P;
 	}
-) => Promise<ChangelogResult<T, P>>;
+) => Promise<T extends true ? string : void>; // eslint-disable-line @typescript-eslint/no-invalid-void-type
 
 export type SectionName = keyof typeof SECTIONS;
 

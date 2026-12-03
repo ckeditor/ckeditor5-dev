@@ -19,7 +19,7 @@ import { moveChangelogEntryFiles } from '../../src/utils/movechangelogentryfiles
 import { logInfo } from '../../src/utils/loginfo.js';
 import { displayChanges } from '../../src/utils/displaychanges.js';
 import { composeChangelog } from '../../src/utils/composechangelog.js';
-import { prepareChangelogBranch } from '../../src/utils/preparechangelogbranch.js';
+import { ensureCleanWorkingTrees } from '../../src/utils/ensurecleanworkingtrees.js';
 import { commitChanges } from '../../src/utils/commitchanges.js';
 import { SECTIONS } from '../../src/utils/constants.js';
 import { InternalError } from '../../src/utils/internalerror.js';
@@ -44,7 +44,7 @@ vi.mock( '../../src/utils/loginfo.js' );
 vi.mock( '../../src/utils/displaychanges.js' );
 vi.mock( '../../src/utils/composechangelog.js' );
 vi.mock( '../../src/utils/commitchanges.js' );
-vi.mock( '../../src/utils/preparechangelogbranch.js' );
+vi.mock( '../../src/utils/ensurecleanworkingtrees.js' );
 vi.mock( 'node:util', async importOriginal => ( {
 	...await importOriginal(),
 	styleText: vi.fn( ( _style, text ) => text )
@@ -702,17 +702,7 @@ describe( 'generateChangelog()', () => {
 		} );
 	} );
 
-	it( 'creates the changelog branch before writing to disk when enabled', async () => {
-		await generateChangelog( { ...defaultOptions, createBranch: true, releaseType: 'latest' } );
-
-		expect( prepareChangelogBranch ).toHaveBeenCalledWith(
-			[ expect.objectContaining( { cwd: defaultOptions.cwd, isRoot: true } ) ],
-			'changelog_v1.0.1'
-		);
-		expect( prepareChangelogBranch ).toHaveBeenCalledBefore( vi.mocked( removeChangelogEntryFiles ) );
-	} );
-
-	it( 'only prepares the branch in roots that have changes to commit', async () => {
+	it( 'checks only the working trees with pending changes before writing', async () => {
 		const [ main ] = await findChangelogEntryPaths( {
 			cwd: defaultOptions.cwd,
 			externalRepositories: []
@@ -722,20 +712,12 @@ describe( 'generateChangelog()', () => {
 
 		vi.mocked( findChangelogEntryPaths ).mockResolvedValue( [ main!, external, emptyExternal ] );
 
-		await generateChangelog( { ...defaultOptions, createBranch: true, acceptSuggestedVersion: true } );
+		await generateChangelog( { ...defaultOptions, strict: true, acceptSuggestedVersion: true } );
 
-		expect( prepareChangelogBranch ).toHaveBeenCalledWith( [ main, external ], 'changelog_v1.0.1' );
+		expect( ensureCleanWorkingTrees ).toHaveBeenCalledWith( [ main, external ] );
+		expect( ensureCleanWorkingTrees ).toHaveBeenCalledBefore( vi.mocked( removeChangelogEntryFiles ) );
 		expect( determineNextVersion ).toHaveBeenCalledWith(
 			expect.objectContaining( { releaseType: 'latest', acceptSuggestedVersion: true } )
-		);
-	} );
-
-	it( 'checks the working tree for a strict write that reuses the current branch', async () => {
-		await generateChangelog( { ...defaultOptions, strict: true, releaseType: 'latest' } );
-
-		expect( prepareChangelogBranch ).toHaveBeenCalledWith(
-			[ expect.objectContaining( { cwd: defaultOptions.cwd, isRoot: true } ) ],
-			undefined
 		);
 	} );
 
@@ -746,80 +728,21 @@ describe( 'generateChangelog()', () => {
 		expect( modifyChangelog ).not.toHaveBeenCalled();
 	} );
 
-	describe( 'structured preview', () => {
-		it( 'uses the stable suggestion and returns the version without writes or a prompt', async () => {
-			await expect( generateChangelog( { ...defaultOptions, preview: true, createBranch: true } ) ).resolves.toEqual( {
-				version: '1.0.1',
-				branch: 'changelog_v1.0.1',
-				changelog: 'Mocked changelog content'
-			} );
+	it.each( [ undefined, '1.0.0-beta.0', '1.0.0' ] )( 'passes a promotion with target %s to version selection', async nextVersion => {
+		vi.mocked( workspaces.getPackageJson ).mockImplementation( () =>
+			Promise.resolve( { version: '1.0.0-alpha.0', name: 'test-package' } ) as any
+		);
 
-			expect( determineNextVersion ).toHaveBeenCalledWith( expect.objectContaining( { releaseType: 'latest', preview: true } ) );
-			expect( promptReleaseType ).not.toHaveBeenCalled();
-			expect( prepareChangelogBranch ).not.toHaveBeenCalled();
-			expect( modifyChangelog ).not.toHaveBeenCalled();
-			expect( commitChanges ).not.toHaveBeenCalled();
+		await generateChangelog( {
+			...defaultOptions,
+			disableFilesystemOperations: true,
+			releaseType: 'prerelease-promote',
+			nextVersion
 		} );
 
-		it( 'rejects prerelease promotion from a stable version', async () => {
-			await expect( generateChangelog( { ...defaultOptions, preview: true, releaseType: 'prerelease-promote' } ) )
-				.rejects.toThrow( 'Only an alpha or beta release can be promoted to another prerelease channel.' );
-			expect( findChangelogEntryPaths ).not.toHaveBeenCalled();
-		} );
-
-		it( 'rejects using a promotion to continue on the current channel', async () => {
-			vi.mocked( workspaces.getPackageJson ).mockImplementation( () =>
-				Promise.resolve( { version: '1.0.0-alpha.0', name: 'test-package' } ) as any
-			);
-
-			await expect( generateChangelog( {
-				...defaultOptions,
-				preview: true,
-				releaseType: 'prerelease-promote',
-				nextVersion: '1.0.0-alpha.1'
-			} ) ).rejects.toThrow( 'Use the prerelease release type' );
-		} );
-
-		it.each( [ undefined, '1.0.0-beta.0', '1.0.0' ] )( 'passes a promotion with target %s to version selection', async nextVersion => {
-			vi.mocked( workspaces.getPackageJson ).mockImplementation( () =>
-				Promise.resolve( { version: '1.0.0-alpha.0', name: 'test-package' } ) as any
-			);
-
-			await generateChangelog( {
-				...defaultOptions,
-				preview: true,
-				releaseType: 'prerelease-promote',
-				nextVersion
-			} );
-
-			expect( determineNextVersion ).toHaveBeenCalledWith(
-				expect.objectContaining( { releaseType: 'prerelease-promote', nextVersion } )
-			);
-		} );
-
-		it( 'does not treat an invalid explicit version as an empty result', async () => {
-			vi.mocked( parseChangelogEntries ).mockResolvedValue( [] );
-
-			await expect( generateChangelog( { ...defaultOptions, preview: true, nextVersion: 'invalid' } ) )
-				.rejects.toThrow( 'Please provide a valid version.' );
-		} );
-
-		it( 'does not treat an invalid current version as an empty result', async () => {
-			vi.mocked( workspaces.getPackageJson ).mockImplementation( () =>
-				Promise.resolve( { version: 'invalid', name: 'test-package' } ) as any
-			);
-			vi.mocked( parseChangelogEntries ).mockResolvedValue( [] );
-
-			await expect( generateChangelog( { ...defaultOptions, preview: true } ) )
-				.rejects.toThrow( 'Invalid current version in package.json' );
-		} );
-
-		it( 'returns null when no entries exist', async () => {
-			vi.mocked( parseChangelogEntries ).mockResolvedValue( [] );
-
-			await expect( generateChangelog( { ...defaultOptions, preview: true } ) ).resolves.toBeNull();
-			expect( determineNextVersion ).not.toHaveBeenCalled();
-		} );
+		expect( determineNextVersion ).toHaveBeenCalledWith(
+			expect.objectContaining( { releaseType: 'prerelease-promote', nextVersion } )
+		);
 	} );
 
 	describe( 'error handling', () => {
@@ -829,6 +752,62 @@ describe( 'generateChangelog()', () => {
 		beforeEach( () => {
 			processMock = vi.spyOn( process, 'exit' ).mockImplementation( ( () => {} ) as any );
 			consoleMock = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
+		} );
+
+		it.each( [ 'Major breaking change', 'Minor breaking change', 'Breaking change' ] )(
+			'rejects a %s even with an explicit version',
+			async type => {
+				const [ entry ] = await parseChangelogEntries( [], false );
+
+				vi.mocked( parseChangelogEntries ).mockResolvedValue( [ {
+					...entry!,
+					data: { ...entry!.data, type },
+					changesetPath: '/home/external/.changelog/breaking.md'
+				} ] );
+
+				await generateChangelog( { ...defaultOptions, nextVersion: '1.0.1', allowBreakingChanges: false } );
+
+				expect( consoleMock ).toHaveBeenCalledWith( expect.stringContaining( '/home/external/.changelog/breaking.md' ) );
+				expect( processMock ).toHaveBeenCalledWith( 1 );
+				expect( determineNextVersion ).not.toHaveBeenCalled();
+				expect( modifyChangelog ).not.toHaveBeenCalled();
+				expect( removeChangelogEntryFiles ).not.toHaveBeenCalled();
+				expect( commitChanges ).not.toHaveBeenCalled();
+			}
+		);
+
+		it( 'reports an invalid explicit version before collecting any entries', async () => {
+			await generateChangelog( { ...defaultOptions, strict: true, nextVersion: 'invalid' } );
+
+			expect( consoleMock ).toHaveBeenCalledWith( expect.stringContaining( 'Please provide a valid version.' ) );
+			expect( findChangelogEntryPaths ).not.toHaveBeenCalled();
+		} );
+
+		it( 'reports an invalid current version in strict mode', async () => {
+			vi.mocked( workspaces.getPackageJson ).mockImplementation( () =>
+				Promise.resolve( { version: 'invalid', name: 'test-package' } ) as any
+			);
+
+			await generateChangelog( { ...defaultOptions, strict: true } );
+
+			expect( consoleMock ).toHaveBeenCalledWith( expect.stringContaining( 'Invalid current version in package.json' ) );
+		} );
+
+		it( 'rejects prerelease promotion from a stable version', async () => {
+			await generateChangelog( { ...defaultOptions, releaseType: 'prerelease-promote' } );
+
+			expect( consoleMock ).toHaveBeenCalledWith( expect.stringContaining( 'Only an alpha or beta release can be promoted' ) );
+			expect( findChangelogEntryPaths ).not.toHaveBeenCalled();
+		} );
+
+		it( 'rejects using a promotion to continue on the current channel', async () => {
+			vi.mocked( workspaces.getPackageJson ).mockImplementation( () =>
+				Promise.resolve( { version: '1.0.0-alpha.0', name: 'test-package' } ) as any
+			);
+
+			await generateChangelog( { ...defaultOptions, releaseType: 'prerelease-promote', nextVersion: '1.0.0-alpha.1' } );
+
+			expect( consoleMock ).toHaveBeenCalledWith( expect.stringContaining( 'Use the prerelease release type' ) );
 		} );
 
 		it( 'handles `InternalError` properly', async () => {

@@ -16,17 +16,12 @@ const { values: options } = parseArgs( {
 			default: undefined
 		},
 		'dry-run': { type: 'boolean' },
-		json: { type: 'boolean' },
 		'next-version': { type: 'string' },
 		'release-type': { type: 'string' },
 		yes: { type: 'boolean' },
-		'no-branch': { type: 'boolean' }
+		'no-breaking-changes': { type: 'boolean' }
 	}
 } );
-
-if ( options.json && !options[ 'dry-run' ] ) {
-	throw new Error( 'Use --json with --dry-run.' );
-}
 
 if ( options[ 'release-type' ] !== undefined && ![ 'latest', 'prerelease', 'prerelease-promote' ].includes( options[ 'release-type' ] ) ) {
 	throw new Error( 'Use latest, prerelease or prerelease-promote with --release-type.' );
@@ -43,7 +38,7 @@ const changelogOptions = {
 	nextVersion: options[ 'next-version' ],
 	releaseType: options[ 'release-type' ],
 	acceptSuggestedVersion: options.yes,
-	createBranch: !options[ 'no-branch' ],
+	allowBreakingChanges: !options[ 'no-breaking-changes' ],
 	strict: true,
 	shouldIgnoreRootPackage: true,
 	npmPackageToCheck: '@ckeditor/ckeditor5-dev-release-tools',
@@ -62,16 +57,8 @@ if ( options.date ) {
 	changelogOptions.date = options.date;
 }
 
-if ( options.json ) {
-	// Keep stdout available for the JSON document.
-	const writeResult = console.log.bind( console );
+const changelog = await generateChangelogForMonoRepository( changelogOptions );
 
-	console.log = console.error;
-	writeResult( JSON.stringify( await generateChangelogForMonoRepository( { ...changelogOptions, preview: true } ) ) );
-} else {
-	const changelog = await generateChangelogForMonoRepository( changelogOptions );
-
-	if ( changelog ) {
-		console.log( changelog );
-	}
+if ( changelog ) {
+	console.log( changelog );
 }

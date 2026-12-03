@@ -4,13 +4,15 @@
  */
 
 import { styleText } from 'node:util';
-import semver, { type ReleaseType } from 'semver';
-import { getSuggestedVersion, provideNewVersion } from './providenewversion.js';
+import semver from 'semver';
+import { getVersionBump } from './getversionbump.js';
+import { getSuggestedVersion } from './getsuggestedversion.js';
+import { provideNewVersion } from './providenewversion.js';
 import { logInfo } from './loginfo.js';
 import { detectReleaseChannel } from './detectreleasechannel.js';
 import { validateInputVersion } from './validateinputversion.js';
 import { InternalError } from './internalerror.js';
-import type { ChangelogReleaseType, SectionsWithEntries } from '../types.js';
+import type { ChangelogReleaseType, SectionName, SectionsWithEntries } from '../types.js';
 
 export type DetermineNextVersionOptions = {
 	sections: SectionsWithEntries;
@@ -19,7 +21,6 @@ export type DetermineNextVersionOptions = {
 	nextVersion: string | undefined;
 	releaseType: ChangelogReleaseType;
 	acceptSuggestedVersion?: boolean;
-	preview?: boolean;
 	strict?: boolean;
 };
 
@@ -35,14 +36,14 @@ export type DetermineNextVersionOptions = {
 export async function determineNextVersion( options: DetermineNextVersionOptions ): Promise<string> {
 	const { sections, currentVersion, packageName, nextVersion: requestedVersion, releaseType } = options;
 
-	const normalizeVersion = options.strict || options.preview;
+	const normalizeVersion = options.strict;
 	const nextVersion = normalizeVersion && requestedVersion ? semver.valid( requestedVersion )! : requestedVersion;
 	const areErrorsPresent = !!sections.invalid.entries.length;
 	const areWarningsPresent = Object.values( sections ).some( section =>
 		section.entries.some( entry => entry.data.validations && entry.data.validations.length > 0 )
 	);
 
-	const shouldRejectInvalidEntries = options.preview || options.acceptSuggestedVersion || ( options.strict && nextVersion );
+	const shouldRejectInvalidEntries = options.acceptSuggestedVersion || ( options.strict && nextVersion );
 
 	if ( shouldRejectInvalidEntries && ( areErrorsPresent || areWarningsPresent ) ) {
 		throw new InternalError( 'Invalid changelog entries detected. Fix the entries before running without prompts.' );
@@ -51,7 +52,7 @@ export async function determineNextVersion( options: DetermineNextVersionOptions
 	if ( nextVersion ) {
 		logInfo( `○ ${ styleText( 'cyan', `Determined the next version to be ${ nextVersion }.` ) }` );
 
-		const isLegacyNightlyVersion = !options.strict && !options.preview && nextVersion.startsWith( '0.0.0-' );
+		const isLegacyNightlyVersion = !options.strict && nextVersion.startsWith( '0.0.0-' );
 
 		if ( isLegacyNightlyVersion ) {
 			return nextVersion;
@@ -62,8 +63,7 @@ export async function determineNextVersion( options: DetermineNextVersionOptions
 			suggestedVersion: nextVersion,
 			version: currentVersion,
 			releaseType,
-			packageName,
-			...( options.preview && { skipAvailabilityCheck: true } )
+			packageName
 		} );
 
 		if ( typeof validationResult === 'string' ) {
@@ -75,37 +75,29 @@ export async function determineNextVersion( options: DetermineNextVersionOptions
 
 	logInfo( `○ ${ styleText( 'cyan', 'Determining the new version...' ) }` );
 
-	let bumpType: ReleaseType = 'patch';
-
-	if ( releaseType === 'prerelease' || releaseType === 'prerelease-promote' ) {
-		bumpType = 'prerelease';
-	} else if ( sections.major.entries.length || sections.breaking.entries.length ) {
-		bumpType = 'major';
-	} else if ( sections.minor.entries.length || sections.feature.entries.length ) {
-		bumpType = 'minor';
-	}
+	const sectionNames = Object.keys( sections ) as Array<SectionName>;
+	const populatedSections = new Set( sectionNames.filter( name => sections[ name ].entries.length ) );
+	const bumpType = getVersionBump( populatedSections, releaseType );
 
 	const releaseChannel = detectReleaseChannel( currentVersion, releaseType === 'prerelease-promote' );
 
-	if ( options.acceptSuggestedVersion || options.preview ) {
+	if ( options.acceptSuggestedVersion ) {
 		const suggestedVersion = getSuggestedVersion( bumpType, currentVersion, releaseChannel, releaseType );
 
 		if ( !suggestedVersion || !semver.gt( suggestedVersion, currentVersion ) ) {
 			throw new InternalError( `Cannot suggest a newer version for "${ currentVersion }" and release type "${ releaseType }".` );
 		}
 
-		if ( !options.preview ) {
-			const result = await validateInputVersion( {
-				newVersion: suggestedVersion,
-				suggestedVersion,
-				version: currentVersion,
-				releaseType,
-				packageName
-			} );
+		const result = await validateInputVersion( {
+			newVersion: suggestedVersion,
+			suggestedVersion,
+			version: currentVersion,
+			releaseType,
+			packageName
+		} );
 
-			if ( result !== true ) {
-				throw new InternalError( result );
-			}
+		if ( result !== true ) {
+			throw new InternalError( result );
 		}
 
 		return suggestedVersion;
