@@ -8,15 +8,15 @@ import { InternalError } from './internalerror.js';
 
 export async function ensureEmptyGitIndexes( repositories: Array<{ cwd: string }> ): Promise<void> {
 	for ( const { cwd } of repositories ) {
-		const status = await tools.shExec( 'git status --porcelain --untracked-files=no', {
+		const stagedFiles = await tools.shExec( 'git diff --cached --name-only --no-relative --', {
 			async: true,
 			cwd,
-			verbosity: 'error'
+			verbosity: 'silent'
+		} ).catch( error => {
+			throw new InternalError( `Could not read the Git index in "${ cwd }". Check that it is a Git working tree.`, { cause: error } );
 		} );
 
-		const hasStagedChanges = status.split( '\n' ).some( line => line.length && !line.startsWith( ' ' ) );
-
-		if ( hasStagedChanges ) {
+		if ( stagedFiles ) {
 			throw new InternalError( `Unstage changes in "${ cwd }" before preparing the changelog.` );
 		}
 	}

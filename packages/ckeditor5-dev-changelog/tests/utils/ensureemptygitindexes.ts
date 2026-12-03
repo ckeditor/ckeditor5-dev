@@ -36,7 +36,7 @@ describe( 'ensureEmptyGitIndexes()', () => {
 	} );
 
 	it( 'fails when a source directory belongs to no Git working tree', async () => {
-		await expect( ensureEmptyGitIndexes( [ { cwd: directory } ] ) ).rejects.toThrow( 'not a git repository' );
+		await expect( ensureEmptyGitIndexes( [ { cwd: directory } ] ) ).rejects.toThrow( 'Could not read the Git index' );
 	} );
 
 	it( 'rejects staged files from anywhere in the Git root', async () => {
