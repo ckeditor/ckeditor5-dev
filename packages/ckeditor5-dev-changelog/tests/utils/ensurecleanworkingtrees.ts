@@ -8,10 +8,9 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { prepareChangelogBranch } from '../../src/utils/preparechangelogbranch.js';
+import { ensureCleanWorkingTrees } from '../../src/utils/ensurecleanworkingtrees.js';
 
-describe( 'prepareChangelogBranch()', () => {
-	const branch = 'changelog_v1.0.1';
+describe( 'ensureCleanWorkingTrees()', () => {
 	let directory: string;
 	let main: string;
 	let external: string;
@@ -26,33 +25,28 @@ describe( 'prepareChangelogBranch()', () => {
 		await fs.rm( directory, { recursive: true, force: true } );
 	} );
 
-	it( 'creates the branch once per Git root even when multiple scopes share it', async () => {
+	it( 'checks both Git roots and leaves their branches as they were', async () => {
 		const nested = path.join( main, 'nested' );
 
 		await fs.mkdir( nested );
-		await prepareChangelogBranch( [ { cwd: main }, { cwd: nested }, { cwd: external } ], branch );
-
-		expect( git( main, 'branch', '--show-current' ) ).toBe( branch );
-		expect( git( external, 'branch', '--show-current' ) ).toBe( branch );
-	} );
-
-	it( 'checks all participating Git roots before switching either root', async () => {
-		git( external, 'branch', branch );
-
-		await expect( prepareChangelogBranch( [ { cwd: main }, { cwd: external } ], branch ) ).rejects.toThrow( 'already exists' );
+		await ensureCleanWorkingTrees( [ { cwd: main }, { cwd: nested }, { cwd: external } ] );
 
 		expect( git( main, 'branch', '--show-current' ) ).toBe( 'base' );
-		expect( git( main, 'branch', '--list', branch ) ).toBe( '' );
+		expect( git( external, 'branch', '--show-current' ) ).toBe( 'base' );
 	} );
 
-	it( 'can reuse the current branch but still rejects a dirty Git root', async () => {
-		await prepareChangelogBranch( [ { cwd: main } ] );
+	it( 'fails when a source directory belongs to no Git working tree', async () => {
+		await expect( ensureCleanWorkingTrees( [ { cwd: directory } ] ) ).rejects.toThrow( 'not a git repository' );
+	} );
+
+	it( 'rejects a dirty Git root and keeps unrelated staged changes', async () => {
+		await ensureCleanWorkingTrees( [ { cwd: main } ] );
 		expect( git( main, 'branch', '--show-current' ) ).toBe( 'base' );
 
 		await fs.writeFile( path.join( main, 'unrelated.txt' ), 'Unrelated changes.' );
 		git( main, 'add', 'unrelated.txt' );
 
-		await expect( prepareChangelogBranch( [ { cwd: main } ] ) ).rejects.toThrow( 'must be clean' );
+		await expect( ensureCleanWorkingTrees( [ { cwd: main } ] ) ).rejects.toThrow( 'must be clean' );
 		expect( git( main, 'diff', '--cached', '--name-only' ) ).toBe( 'unrelated.txt' );
 	} );
 

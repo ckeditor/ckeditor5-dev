@@ -5,7 +5,7 @@
 
 import { ISSUE_PATTERN, ISSUE_SLUG_PATTERN, ISSUE_URL_PATTERN, SECTIONS } from './constants.js';
 import { linkToGitHubUser } from './linktogithubuser.js';
-import { validateEntry } from './validateentry.js';
+import { classifyEntry } from './classifyentry.js';
 import type { Entry, ParsedFile, SectionName, SectionsWithEntries, TransformScope } from '../types.js';
 
 type DifferentRepoIssue = { owner: string; repository: string; number: string };
@@ -26,7 +26,7 @@ export function groupEntriesBySection( options: GroupEntriesBySectionOptions ): 
 	const packageNames = [ ...packagesMetadata.keys() ];
 
 	return files.reduce<SectionsWithEntries>( ( sections, entry ) => {
-		const { validatedEntry, isValid } = validateEntry( entry, packageNames, isSinglePackage );
+		const { validatedEntry, section } = classifyEntry( entry, packageNames, isSinglePackage );
 		const validatedData = validatedEntry.data;
 
 		const closesLinks = filterLinks( validatedData.closes, validatedEntry );
@@ -36,7 +36,6 @@ export function groupEntriesBySection( options: GroupEntriesBySectionOptions ): 
 		const see = getIssuesLinks( seeLinks, 'See' );
 
 		const scope = isSinglePackage ? null : getScopesLinks( validatedData.scope, transformScope! );
-		const section = getSection( { entry: validatedEntry, isSinglePackage, isValid } );
 		const contentWithCommunityCredits = getContentWithCommunityCredits( validatedEntry.content, validatedData.communityCredits );
 		const content = linkToGitHubUser( contentWithCommunityCredits );
 		const [ mainContent, ...restContent ] = formatContent( content );
@@ -60,7 +59,7 @@ export function groupEntriesBySection( options: GroupEntriesBySectionOptions ): 
 
 		sections[ section ].entries.push( newEntry );
 
-		if ( isValid && newEntry.data.validations?.length ) {
+		if ( section !== 'invalid' && newEntry.data.validations?.length ) {
 			sections.warning.entries.push( newEntry );
 		}
 
@@ -189,33 +188,6 @@ function getIssuesLinks( issues: Array<IssueLinkObject>, prefix: string ): strin
 	const links = issues.map( issue => `[${ issue.displayName }](${ issue.link })` );
 
 	return `${ prefix } ${ links.join( ', ' ) }.`;
-}
-
-function getSection( options: { entry: ParsedFile; isSinglePackage: boolean; isValid: boolean } ): SectionName {
-	const { entry, isSinglePackage, isValid } = options;
-
-	if ( !isValid ) {
-		return 'invalid';
-	}
-
-	// If someone tries to use minor/major breaking change in a single package, we simply cast it to a generic breaking change.
-	if ( isSinglePackage ) {
-		const breakingChangeTypes = [ 'Minor breaking change', 'Major breaking change', 'Breaking change' ];
-
-		if ( breakingChangeTypes.includes( entry.data.type ) ) {
-			return 'breaking';
-		}
-	} else {
-		if ( entry.data.type === 'Minor breaking change' ) {
-			return 'minor';
-		}
-
-		if ( entry.data.type === 'Major breaking change' ) {
-			return 'major';
-		}
-	}
-
-	return entry.data.type.toLowerCase() as SectionName;
 }
 
 function getInitialSectionsWithEntries(): SectionsWithEntries {

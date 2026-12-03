@@ -13,8 +13,7 @@ import { modifyChangelog } from './modifychangelog.js';
 import { determineNextVersion } from './determinenextversion.js';
 import { findPackages } from './findpackages.js';
 import { composeReleaseSummary } from './composereleasesummary.js';
-import { findChangelogEntryPaths } from './findchangelogentrypaths.js';
-import { parseChangelogEntries } from './parsechangelogentries.js';
+import { readChangelogEntries } from './readchangelogentries.js';
 import { filterVisibleSections } from './filtervisiblesections.js';
 import { logInfo } from './loginfo.js';
 import { composeChangelog } from './composechangelog.js';
@@ -24,7 +23,7 @@ import { commitChanges } from './commitchanges.js';
 import { InternalError } from './internalerror.js';
 import { promptReleaseType } from './promptreleasetype.js';
 import { getReleaseType } from './getreleasetype.js';
-import { prepareChangelogBranch } from './preparechangelogbranch.js';
+import { ensureCleanWorkingTrees } from './ensurecleanworkingtrees.js';
 import type { ConfigBase, GenerateChangelogEntryPoint, MonoRepoConfigBase } from '../types.js';
 import { UserAbortError } from './useraborterror.js';
 
@@ -52,9 +51,8 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		nextVersion,
 		releaseType: requestedReleaseType,
 		acceptSuggestedVersion,
-		createBranch,
+		allowBreakingChanges,
 		strict,
-		preview,
 		packagesDirectory,
 		isSinglePackage,
 		transformScope,
@@ -70,7 +68,7 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 
 	const { version: currentVersion, name: rootPackageName } = await workspaces.getPackageJson( cwd, { async: true } );
 
-	if ( strict || preview ) {
+	if ( strict ) {
 		if ( !semver.valid( currentVersion ) ) {
 			throw new InternalError( `Invalid current version in package.json for "${ cwd }".` );
 		}
@@ -100,22 +98,23 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		}
 	}
 
-	const defaultReleaseType = acceptSuggestedVersion || preview ? 'latest' : undefined;
+	const defaultReleaseType = acceptSuggestedVersion ? 'latest' : undefined;
 	const releaseType = requestedReleaseType || ( nextVersion ?
 		getReleaseType( currentVersion, nextVersion ) :
 		defaultReleaseType || await promptReleaseType( currentVersion )
 	);
 
-	const entryPaths = await findChangelogEntryPaths( {
+	const { paths: entryPaths, entries: parsedChangesetFiles } = await readChangelogEntries( {
 		cwd,
 		externalRepositories,
 		linkFilter,
 		shouldSkipLinks,
-		includeSubdirectories: releaseType === 'latest' || releaseType === 'prerelease-promote',
-		...( ( strict || preview ) && { failOnReadError: true } )
+		isSinglePackage,
+		releaseType,
+		allowBreakingChanges,
+		...( ( strict || allowBreakingChanges === false ) && { failOnReadError: true } )
 	} );
 
-	const parsedChangesetFiles = await parseChangelogEntries( entryPaths, isSinglePackage );
 	const sectionsWithEntries = groupEntriesBySection( {
 		packagesMetadata,
 		transformScope,
@@ -125,10 +124,6 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 
 	// Exit when no changelog entries exist.
 	if ( !parsedChangesetFiles.length ) {
-		if ( preview ) {
-			return null as any;
-		}
-
 		const message = 'No changelog entries found, so there is nothing to prepare a changelog from.';
 
 		if ( strict && !disableFilesystemOperations ) {
@@ -142,7 +137,7 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 	}
 
 	// Log changes in the console only when `nextVersion` is not provided.
-	if ( !nextVersion || strict || preview ) {
+	if ( !nextVersion || strict ) {
 		displayChanges( {
 			isSinglePackage,
 			transformScope,
@@ -156,7 +151,6 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		nextVersion,
 		releaseType,
 		...( acceptSuggestedVersion && { acceptSuggestedVersion } ),
-		...( preview && { preview } ),
 		...( strict && { strict } ),
 		sections: sectionsWithEntries,
 		packageName: shouldIgnoreRootPackage ? npmPackageToCheck! : rootPackageName
@@ -179,21 +173,12 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 		sections: filterVisibleSections( sectionsWithEntries )
 	} );
 
-	const branch = `changelog_v${ newVersion }`;
-
-	if ( preview ) {
-		return { version: newVersion, branch, changelog: newChangelog } as any;
-	}
-
 	if ( disableFilesystemOperations ) {
 		return newChangelog as any;
 	}
 
-	if ( createBranch || strict ) {
-		await prepareChangelogBranch(
-			entryPaths.filter( entry => entry.isRoot || entry.filePaths.length ),
-			createBranch ? branch : undefined
-		);
+	if ( strict ) {
+		await ensureCleanWorkingTrees( entryPaths.filter( entry => entry.isRoot || entry.filePaths.length ) );
 	}
 
 	let pathsToCommit = entryPaths;
@@ -225,7 +210,7 @@ const main: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options
 export const generateChangelog: GenerateChangelogEntryPoint<GenerateChangelogConfig> = async options => {
 	return main( options )
 		.catch( error => {
-			if ( options.preview || !( error instanceof InternalError || isExpectedError( error ) ) ) {
+			if ( !( error instanceof InternalError || isExpectedError( error ) ) ) {
 				throw error;
 			} else {
 				console.error( styleText( 'red', 'Error: ' + error.message ) );

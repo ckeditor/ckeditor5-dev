@@ -6,6 +6,7 @@
 import { styleText } from 'node:util';
 import semver, { type ReleaseType } from 'semver';
 import inquirer from 'inquirer';
+import { getSuggestedVersion } from './getsuggestedversion.js';
 import { logInfo } from './loginfo.js';
 import { UserAbortError } from './useraborterror.js';
 import type { ChangelogReleaseType, ReleaseChannel } from '../types.js';
@@ -106,27 +107,6 @@ function createVersionQuestion( options: Options ) {
 		validate: ( newVersion: string ) => validateInputVersion( { newVersion, version, releaseType, packageName, suggestedVersion } ),
 		prefix: ' '.repeat( indentLevel * CLI_INDENT_SIZE ) + styleText( 'cyan', '?' )
 	} ];
-}
-
-export function getSuggestedVersion(
-	bumpType: ReleaseType,
-	version: string,
-	releaseChannel: ReleaseChannel,
-	releaseType: ChangelogReleaseType
-): string | null {
-	if ( releaseType === 'latest' && semver.prerelease( version ) ) {
-		return semver.inc( version, 'release' );
-	}
-
-	if ( bumpType === 'prerelease' && releaseChannel !== 'latest' ) {
-		return semver.inc( version, bumpType, releaseChannel );
-	}
-
-	if ( bumpType === 'premajor' || bumpType === 'preminor' || bumpType === 'prepatch' ) {
-		return semver.inc( version, bumpType, 'alpha' );
-	}
-
-	return semver.inc( version, bumpType );
 }
 
 function getChoices( {

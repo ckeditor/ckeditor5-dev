@@ -5,7 +5,8 @@
 
 import { styleText } from 'node:util';
 import { determineNextVersion, type DetermineNextVersionOptions } from '../../src/utils/determinenextversion.js';
-import { getSuggestedVersion, provideNewVersion } from '../../src/utils/providenewversion.js';
+import { getSuggestedVersion } from '../../src/utils/getsuggestedversion.js';
+import { provideNewVersion } from '../../src/utils/providenewversion.js';
 import { logInfo } from '../../src/utils/loginfo.js';
 import { detectReleaseChannel } from '../../src/utils/detectreleasechannel.js';
 import { validateInputVersion } from '../../src/utils/validateinputversion.js';
@@ -14,6 +15,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Entry, SectionsWithEntries } from '../../src/types.js';
 
 vi.mock( '../../src/utils/providenewversion.js' );
+vi.mock( '../../src/utils/getsuggestedversion.js' );
 vi.mock( '../../src/utils/loginfo.js' );
 vi.mock( '../../src/utils/detectreleasechannel.js' );
 vi.mock( '../../src/utils/validateinputversion.js' );
@@ -65,14 +67,6 @@ describe( 'determineNextVersion()', () => {
 		};
 	} );
 
-	it( 'previews the suggestion without checking npm', async () => {
-		vi.mocked( getSuggestedVersion ).mockReturnValue( '1.0.1' );
-
-		await expect( determineNextVersion( { ...options, preview: true } ) ).resolves.toBe( '1.0.1' );
-		expect( mockedProvideNewVersion ).not.toHaveBeenCalled();
-		expect( mockedValidateInputVersion ).not.toHaveBeenCalled();
-	} );
-
 	it( 'checks availability when accepting the suggestion for a write', async () => {
 		vi.mocked( getSuggestedVersion ).mockReturnValue( '1.0.1' );
 		mockedValidateInputVersion.mockResolvedValue( 'Given version is already taken.' );
@@ -100,11 +94,11 @@ describe( 'determineNextVersion()', () => {
 		expect( mockedValidateInputVersion ).not.toHaveBeenCalled();
 	} );
 
-	it( 'uses canonical version syntax when previewing an explicit version', async () => {
-		await expect( determineNextVersion( { ...options, nextVersion: 'v1.0.1', preview: true } ) ).resolves.toBe( '1.0.1' );
+	it( 'uses canonical version syntax for an explicit version', async () => {
+		await expect( determineNextVersion( { ...options, nextVersion: 'v1.0.1', strict: true } ) ).resolves.toBe( '1.0.1' );
 
 		expect( mockedValidateInputVersion ).toHaveBeenCalledWith(
-			expect.objectContaining( { newVersion: '1.0.1', skipAvailabilityCheck: true } )
+			expect.objectContaining( { newVersion: '1.0.1' } )
 		);
 	} );
 
@@ -124,7 +118,8 @@ describe( 'determineNextVersion()', () => {
 	it( 'reports that no newer suggestion exists for the selected release type', async () => {
 		vi.mocked( getSuggestedVersion ).mockReturnValue( null );
 
-		await expect( determineNextVersion( { ...options, preview: true } ) ).rejects.toThrow( 'Cannot suggest a newer version' );
+		await expect( determineNextVersion( { ...options, acceptSuggestedVersion: true } ) )
+			.rejects.toThrow( 'Cannot suggest a newer version' );
 	} );
 
 	it( 'should log the process start', async () => {
