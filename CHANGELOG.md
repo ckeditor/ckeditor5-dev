@@ -5,7 +5,7 @@ Changelog
 
 ### Bug fixes
 
-* **[agents](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-agents), [manual-server](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-manual-server), [release-tools](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-release-tools), [utils](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-utils)**: Update dependencies used by the agent tools, manual test server, release tools, and shared utilities. See [#1566](https://github.com/ckeditor/ckeditor5-dev/issues/1566).
+* **[agents](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-agents), [manual-server](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-manual-server), [release-tools](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-release-tools), [utils](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-utils)**: Update dependencies used by the agent tools, manual test server, release tools, and shared utilities.
 
 ### Released packages
 
