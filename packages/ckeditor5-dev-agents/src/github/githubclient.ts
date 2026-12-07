@@ -120,7 +120,8 @@ export function createGitHubClient( token: string ): GitHubClient {
 			const [ owner, repo ] = splitSlug( slug );
 			const { data } = await octokit.issues.addAssignees( { owner, repo, issue_number: number, assignees } );
 
-			return ( data.assignees ?? [] ).map( user => user.login );
+			// The type allows `null`, but the endpoint always returns the list.
+			return data.assignees!.map( user => user.login );
 		},
 
 		async createComment( { slug, number, body } ) {

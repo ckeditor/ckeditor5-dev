@@ -682,7 +682,7 @@ describe( 'runTarget()', () => {
 
 			expect( results[ 0 ]!.failure ).toBeUndefined();
 			expect( results[ 0 ]!.summary!.problems ).toEqual( [ {
-				message: 'Assigning the pull request failed: GitHub did not assign outsider. Check their access to the repository.'
+				message: 'Assigning the pull request failed: GitHub did not assign outsider. Check the GitHub logins and their access to the repository.'
 			} ] );
 		} );
 

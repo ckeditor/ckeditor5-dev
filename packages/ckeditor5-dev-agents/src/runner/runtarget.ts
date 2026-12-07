@@ -244,7 +244,9 @@ async function publishTask(
 					const skipped = assignees.filter( login => !assigned.includes( login.toLowerCase() ) );
 
 					if ( skipped.length ) {
-						throw new Error( `GitHub did not assign ${ skipped.join( ', ' ) }. Check their access to the repository.` );
+						throw new Error(
+							`GitHub did not assign ${ skipped.join( ', ' ) }. Check the GitHub logins and their access to the repository.`
+						);
 					}
 				} catch ( error ) {
 					summary.problems.push( { message: `Assigning the pull request failed: ${ getErrorMessage( error ) }` } );
