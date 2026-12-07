@@ -52,10 +52,15 @@ export function normalizeTarget(
 	}
 
 	const labels = config.labels ?? [];
+	const assignees = config.assignees ?? [];
 
 	// Targets may be plain JavaScript modules, which no type check covers.
 	if ( !Array.isArray( labels ) || labels.some( label => typeof label !== 'string' || !label ) ) {
 		throw invalid( '`labels` must be an array of label names.' );
+	}
+
+	if ( !Array.isArray( assignees ) || assignees.some( login => typeof login !== 'string' || !login ) ) {
+		throw invalid( '`assignees` must be an array of GitHub logins.' );
 	}
 
 	if ( typeof config.tasks !== 'object' || config.tasks === null || Array.isArray( config.tasks ) ) {
@@ -87,7 +92,7 @@ export function normalizeTarget(
 		instances.set( instanceId, instance );
 	}
 
-	return { name, slug: config.slug, root, labels, tasks: instances };
+	return { name, slug: config.slug, root, labels, assignees, tasks: instances };
 }
 
 /**

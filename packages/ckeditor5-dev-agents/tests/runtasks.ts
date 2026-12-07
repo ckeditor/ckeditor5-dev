@@ -155,6 +155,7 @@ describe( 'runTasks()', () => {
 			createPullRequest: vi.fn(),
 			updatePullRequest: vi.fn(),
 			addLabels: vi.fn(),
+			addAssignees: vi.fn(),
 			createComment: vi.fn()
 		};
 
