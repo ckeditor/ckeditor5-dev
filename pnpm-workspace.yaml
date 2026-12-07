@@ -15,8 +15,8 @@ overrides:
   '@tufjs/models>minimatch@^10': '^11.0.3'
   'glob@^13': '^14.0.3'
   'ignore-walk>minimatch@^10': '^11.0.3'
-  'undici@^6': '^6.29.2'
-  'undici@^8': '^8.14.1'
+  'node-gyp>undici@^6': '^6.29.2'
+  '@earendil-works/pi-coding-agent>undici@^8': '^8.14.1'
 
 minimumReleaseAge: 4320 # 3 days
 minimumReleaseAgeExclude:

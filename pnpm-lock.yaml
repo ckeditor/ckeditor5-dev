@@ -8,8 +8,8 @@ overrides:
   '@tufjs/models>minimatch@^10': ^11.0.3
   glob@^13: ^14.0.3
   ignore-walk>minimatch@^10: ^11.0.3
-  undici@^6: ^6.29.2
-  undici@^8: ^8.14.1
+  node-gyp>undici@^6: ^6.29.2
+  '@earendil-works/pi-coding-agent>undici@^8': ^8.14.1
 
 importers:
 
@@ -3505,7 +3505,7 @@ packages:
       '@smithy/hash-node': '>=4.3.0 <5'
       '@smithy/signature-v4': '>=5.4.0 <6'
       google-auth-library: '>=9.15.1 <12'
-      undici: ^6.29.2
+      undici: '>=5 <9'
       ws: ^8.21.0
       zod: ^3.25 || ^4.0
     peerDependenciesMeta:

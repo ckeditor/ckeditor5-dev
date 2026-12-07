@@ -60,7 +60,10 @@ const IMPORT_OPTIONS: ResolveIdExtraOptions = {
 		}
 	},
 	isEntry: false,
-	kind: 'import-statement'
+	kind: 'import-statement',
+	attributes: {},
+	importerRawId: '/entry.js',
+	importerAttributes: {}
 };
 
 describe( 'preserveCssImportOrderPlugin()', () => {
