@@ -133,7 +133,6 @@ export function createAgent( options: CreateAgentOptions ): Agent {
 				customTools: resultTool ? [ resultTool ] : [],
 				sessionManager: SessionManager.inMemory( cwd ),
 				settingsManager: SettingsManager.inMemory( {
-					enableInstallTelemetry: false,
 					retry: { enabled: true, maxRetries: MAX_RETRIES }
 				} ),
 				resourceLoader: await ( resources ??= loadResources( config ) )

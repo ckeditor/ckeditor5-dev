@@ -15,9 +15,13 @@ overrides:
   '@tufjs/models>minimatch@^10': '^11.0.3'
   'glob@^13': '^14.0.3'
   'ignore-walk>minimatch@^10': '^11.0.3'
+  'node-gyp>undici@^6': '^6.29.2'
+  '@earendil-works/pi-coding-agent>undici@^8': '^8.14.1'
 
 minimumReleaseAge: 4320 # 3 days
 minimumReleaseAgeExclude:
+  - 'undici@6.29.2' # Remove after 2026-12-07 12:42:27 UTC.
+  - 'undici@8.14.1' # Remove after 2026-12-07 12:42:34 UTC.
   # Company-owned scopes - every release comes from our own pipelines.
   - '@ckeditor/*'
   - '@cksource/*'

@@ -285,7 +285,6 @@ describe( 'createAgent()', () => {
 		const loader = options!.resourceLoader!;
 
 		expect( options!.agentDir ).toMatch( /ckeditor5-dev-agents$/ );
-		expect( options!.settingsManager!.getEnableInstallTelemetry() ).toBe( false );
 		expect( loader.getExtensions().extensions ).toEqual( [] );
 		expect( loader.getSkills() ).toEqual( { skills: [], diagnostics: [] } );
 		expect( loader.getPrompts() ).toEqual( { prompts: [], diagnostics: [] } );
