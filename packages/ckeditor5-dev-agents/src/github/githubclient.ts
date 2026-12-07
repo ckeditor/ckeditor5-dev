@@ -44,6 +44,11 @@ export type GitHubClient = {
 	 */
 	updatePullRequest( options: { slug: string; number: number; body?: string; base?: string } ): Promise<PullRequest>;
 	addLabels( options: { slug: string; number: number; labels: Array<string> } ): Promise<unknown>;
+
+	/**
+	 * Returns the logins of all assignees of the pull request afterwards. GitHub silently skips users who cannot be assigned.
+	 */
+	addAssignees( options: { slug: string; number: number; assignees: Array<string> } ): Promise<Array<string>>;
 	createComment( options: { slug: string; number: number; body: string } ): Promise<unknown>;
 };
 
@@ -109,6 +114,14 @@ export function createGitHubClient( token: string ): GitHubClient {
 			const [ owner, repo ] = splitSlug( slug );
 
 			return ( await octokit.issues.addLabels( { owner, repo, issue_number: number, labels } ) ).data;
+		},
+
+		async addAssignees( { slug, number, assignees } ) {
+			const [ owner, repo ] = splitSlug( slug );
+			const { data } = await octokit.issues.addAssignees( { owner, repo, issue_number: number, assignees } );
+
+			// The type allows `null`, but the endpoint always returns the list.
+			return data.assignees!.map( user => user.login );
 		},
 
 		async createComment( { slug, number, body } ) {

@@ -437,6 +437,12 @@ export type TargetConfig = {
 	 * The labels to add to every report pull request that a run opens. GitHub creates a label that does not exist yet. Default: none.
 	 */
 	labels?: Array<string>;
+
+	/**
+	 * The GitHub logins of the users to assign to every report pull request that a run opens. They need access
+	 * to the repository. Default: none.
+	 */
+	assignees?: Array<string>;
 	tasks: Record<string, TargetTaskConfig>;
 };
 
@@ -469,6 +475,7 @@ export type Target = {
 	slug: string;
 	root: string;
 	labels: Array<string>;
+	assignees: Array<string>;
 	tasks: Map<string, TaskInstance>;
 };
 

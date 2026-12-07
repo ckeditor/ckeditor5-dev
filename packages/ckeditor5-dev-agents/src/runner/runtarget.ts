@@ -233,6 +233,27 @@ async function publishTask(
 				}
 			}
 
+			// The same applies to the assignees. GitHub skips users without access to the repository instead of failing.
+			if ( target.assignees.length ) {
+				try {
+					const { slug, assignees } = target;
+					const assigned = ( await github.addAssignees( { slug, number: pullRequest.number, assignees } ) )
+						.map( login => login.toLowerCase() );
+
+					// GitHub returns logins in their own case, which may differ from the target.
+					const skipped = assignees.filter( login => !assigned.includes( login.toLowerCase() ) );
+
+					if ( skipped.length ) {
+						throw new Error(
+							`GitHub did not assign ${ skipped.join( ', ' ) }. Check the GitHub logins and their access to the repository.`
+						);
+					}
+				} catch ( error ) {
+					summary.problems.push( { message: `Assigning the pull request failed: ${ getErrorMessage( error ) }` } );
+					log( `  Assigning the pull request failed: ${ getErrorMessage( error ) }` );
+				}
+			}
+
 			await github.createComment( {
 				slug: target.slug,
 				number: pullRequest.number,

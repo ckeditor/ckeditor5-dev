@@ -82,6 +82,7 @@ describe( 'targets', () => {
 				slug: 'owner/repo',
 				root: '.',
 				labels: [],
+				assignees: [],
 				tasks: new Map( [ [ 'meta', metaInstance ] ] )
 			} );
 		} );
@@ -130,6 +131,10 @@ describe( 'targets', () => {
 			expect( normalizeTarget( { ...valid, labels: [ 'type:docs' ] }, options ).labels ).toEqual( [ 'type:docs' ] );
 		} );
 
+		it( 'keeps the assignees of the target', () => {
+			expect( normalizeTarget( { ...valid, assignees: [ 'octocat' ] }, options ).assignees ).toEqual( [ 'octocat' ] );
+		} );
+
 		it( 'normalizes the root and resolves the task entries to instances with the defaults of the framework', () => {
 			const target = normalizeTarget( {
 				...valid,
@@ -141,6 +146,7 @@ describe( 'targets', () => {
 
 			expect( target.root ).toBe( 'projects/cs' );
 			expect( target.labels ).toEqual( [] );
+			expect( target.assignees ).toEqual( [] );
 			expect( target.tasks.get( 'meta' ) ).toEqual( {
 				...metaInstance,
 				task: { ...metaInstance.task, include: [ 'docs/**' ], exclude: [ 'docs/x.md' ], maxUnits: 5, options: { limit: 1 } },
@@ -196,6 +202,8 @@ describe( 'targets', () => {
 			[ 'an absolute root', { ...valid, root: '/abs' }, '`root` must be a path inside the repository.' ],
 			[ 'labels that are not a list', { ...valid, labels: 'type:docs' }, '`labels` must be an array of label names.' ],
 			[ 'an empty label', { ...valid, labels: [ 'type:docs', '' ] }, '`labels` must be an array of label names.' ],
+			[ 'assignees that are not a list', { ...valid, assignees: 'octocat' }, '`assignees` must be an array of GitHub logins.' ],
+			[ 'an empty assignee', { ...valid, assignees: [ 'octocat', '' ] }, '`assignees` must be an array of GitHub logins.' ],
 			[ 'no tasks', { ...valid, tasks: undefined }, '`tasks` must be an object that maps task names to their settings.' ],
 			[ 'tasks that are a list', { ...valid, tasks: [ 'meta' ] }, '`tasks` must be an object that maps task names to their settings.' ],
 			[ 'a root outside the repository', { ...valid, root: '../x' }, '`root` must be a path inside the repository.' ],

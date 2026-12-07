@@ -36,7 +36,7 @@ export type RunTasksOptions = {
 	tasks: Array<string>;
 
 	/**
-	 * Set for a published run: a GitHub token that can open pull requests, label them, and comment on them in every target.
+	 * Set for a published run: a GitHub token that can open pull requests, label and assign them, and comment on them in every target.
 	 * The run commits and pushes the state and the fixes, and opens the report pull requests. Without it,
 	 * everything stays in the working tree. Pushing uses the credentials of the checkout.
 	 */

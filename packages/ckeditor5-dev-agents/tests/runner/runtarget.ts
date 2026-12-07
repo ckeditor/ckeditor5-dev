@@ -81,7 +81,12 @@ function createInstance( id: string, { taskId = id, task = tasks.get( taskId )!.
 	};
 }
 
-function createTarget( entries: Array<[ string, boolean ] | TaskInstance>, root = '.', labels: Array<string> = [] ): Target {
+function createTarget(
+	entries: Array<[ string, boolean ] | TaskInstance>,
+	root = '.',
+	labels: Array<string> = [],
+	assignees: Array<string> = []
+): Target {
 	const instances = entries.map( entry => Array.isArray( entry ) ? createInstance( entry[ 0 ], { enabled: entry[ 1 ] } ) : entry );
 
 	return {
@@ -89,6 +94,7 @@ function createTarget( entries: Array<[ string, boolean ] | TaskInstance>, root 
 		slug: 'owner/repo',
 		root,
 		labels,
+		assignees,
 		tasks: new Map( instances.map( instance => [ instance.task.id, instance ] ) )
 	};
 }
@@ -287,12 +293,16 @@ describe( 'runTarget()', () => {
 				createPullRequest: vi.fn( async ( { head }: { head: string } ) => ( { number: head.includes( 'meta' ) ? 1 : 2, html_url: `https://pr/${ head }` } ) ),
 				updatePullRequest: vi.fn( async () => ( {} ) ),
 				addLabels: vi.fn( async () => ( [] ) ),
+				addAssignees: vi.fn( async ( { assignees }: { assignees: Array<string> } ) => assignees ),
 				createComment: vi.fn( async () => ( {} ) )
 			};
 		} );
 
-		const publish = ( tasksToRun: Array<[ string, boolean ] | TaskInstance>, labels: Array<string> = [] ) => runTarget( {
-			...baseOptions( createTarget( tasksToRun, '.', labels ) ),
+		const publish = (
+			tasksToRun: Array<[ string, boolean ] | TaskInstance>,
+			{ labels, assignees }: { labels?: Array<string>; assignees?: Array<string> } = {}
+		) => runTarget( {
+			...baseOptions( createTarget( tasksToRun, '.', labels, assignees ) ),
 			github: github as unknown as GitHubClient,
 			buildUrl: 'https://ci/1'
 		} );
@@ -404,7 +414,7 @@ describe( 'runTarget()', () => {
 			await pushFiles( seed, { 'docs/c.md': 'Also BAD\n' } );
 			await newCheckout();
 
-			const next = await publish( [ [ 'meta', true ] ], [ 'type:docs' ] );
+			const next = await publish( [ [ 'meta', true ] ], { labels: [ 'type:docs' ], assignees: [ 'octocat' ] } );
 			const open = JSON.parse( readRemote( 'ai-tasks/meta/x/stable--2', '.ai-tasks/meta/open.json' ) ) as Array<Finding>;
 
 			expect( next[ 0 ]!.pullRequestUrl ).toBe( 'https://pr/ai-tasks/meta/x/stable--2' );
@@ -415,6 +425,7 @@ describe( 'runTarget()', () => {
 				body: expect.stringContaining( 'It is stacked on #1, so it shows only the changes of this run.' )
 			} ) );
 			expect( github.addLabels ).toHaveBeenCalledExactlyOnceWith( expect.objectContaining( { labels: [ 'type:docs' ] } ) );
+			expect( github.addAssignees ).toHaveBeenCalledExactlyOnceWith( expect.objectContaining( { assignees: [ 'octocat' ] } ) );
 			expect( open.map( finding => [ finding.unit, Boolean( finding.fix ) ] ) ).toEqual( [ [ 'docs/b.md', true ], [ 'docs/c.md', true ] ] );
 			expect( git( remote, 'log', '-1', '--format=%s', 'ai-tasks/meta/x/stable' ).trim() ).toBe( 'Merge stable into ai-tasks/meta/x/stable.' );
 			expect( git( remote, 'diff', '--name-only', 'ai-tasks/meta/x/stable', 'ai-tasks/meta/x/stable--2' ).trim().split( '\n' ) )
@@ -433,11 +444,12 @@ describe( 'runTarget()', () => {
 			await pushFiles( seed, { 'docs/c.md': 'Fine.\n' } );
 			await newCheckout();
 
-			const results = await publish( [ [ 'meta', true ] ] );
+			const results = await publish( [ [ 'meta', true ] ], { labels: [ 'type:docs' ], assignees: [ 'octocat' ] } );
 
 			expect( results[ 0 ] ).toMatchObject( { pullRequestUrl: 'https://pr/1', summary: { judged: 1, newFindings: 0, fixed: 0 } } );
 			expect( github.createPullRequest ).not.toHaveBeenCalled();
 			expect( github.addLabels ).not.toHaveBeenCalled();
+			expect( github.addAssignees ).not.toHaveBeenCalled();
 			expect( github.createComment ).toHaveBeenCalledExactlyOnceWith( expect.objectContaining( { number: 1 } ) );
 			expect( log ).toHaveBeenCalledWith( '  Nothing new to review. Added the state to the open report pull request: https://pr/1' );
 			expect( Object.keys( JSON.parse( readRemote( 'ai-tasks/meta/x/stable', '.ai-tasks/meta/baseline.json' ) ) ) ).toContain( 'docs/c.md' );
@@ -618,22 +630,23 @@ describe( 'runTarget()', () => {
 		} );
 
 		it( 'adds the labels of the target to a new report pull request', async () => {
-			await publish( [ [ 'meta', true ] ], [ 'type:docs', 'squad:core' ] );
+			await publish( [ [ 'meta', true ] ], { labels: [ 'type:docs', 'squad:core' ] } );
 
 			expect( github.addLabels ).toHaveBeenCalledExactlyOnceWith( { slug: 'owner/repo', number: 1, labels: [ 'type:docs', 'squad:core' ] } );
 		} );
 
-		it( 'does not add labels when the target has none', async () => {
+		it( 'does not add labels or assignees when the target sets none', async () => {
 			await publish( [ [ 'meta', true ] ] );
 
 			expect( github.createPullRequest ).toHaveBeenCalledOnce();
 			expect( github.addLabels ).not.toHaveBeenCalled();
+			expect( github.addAssignees ).not.toHaveBeenCalled();
 		} );
 
 		it( 'reports failed labels as a problem, not as a failure', async () => {
 			github.addLabels.mockRejectedValueOnce( new Error( 'Forbidden.' ) );
 
-			const results = await publish( [ [ 'meta', true ] ], [ 'type:docs' ] );
+			const results = await publish( [ [ 'meta', true ] ], { labels: [ 'type:docs' ] } );
 
 			expect( results[ 0 ] ).toMatchObject( { pullRequestUrl: 'https://pr/ai-tasks/meta/x/stable' } );
 			expect( results[ 0 ]!.failure ).toBeUndefined();
@@ -642,6 +655,35 @@ describe( 'runTarget()', () => {
 				body: expect.stringContaining( 'Adding the labels failed: Forbidden.' )
 			} ) );
 			expect( log ).toHaveBeenCalledWith( '  Adding the labels failed: Forbidden.' );
+		} );
+
+		it( 'assigns the assignees of the target to a new report pull request', async () => {
+			const results = await publish( [ [ 'meta', true ] ], { assignees: [ 'octocat' ] } );
+
+			expect( github.addAssignees ).toHaveBeenCalledExactlyOnceWith( { slug: 'owner/repo', number: 1, assignees: [ 'octocat' ] } );
+			expect( results[ 0 ]!.summary!.problems ).toEqual( [] );
+		} );
+
+		it( 'reports failed assigning as a problem, not as a failure', async () => {
+			github.addAssignees.mockRejectedValueOnce( new Error( 'Forbidden.' ) );
+
+			const results = await publish( [ [ 'meta', true ] ], { assignees: [ 'octocat' ] } );
+
+			expect( results[ 0 ] ).toMatchObject( { pullRequestUrl: 'https://pr/ai-tasks/meta/x/stable' } );
+			expect( results[ 0 ]!.failure ).toBeUndefined();
+			expect( results[ 0 ]!.summary!.problems ).toEqual( [ { message: 'Assigning the pull request failed: Forbidden.' } ] );
+			expect( log ).toHaveBeenCalledWith( '  Assigning the pull request failed: Forbidden.' );
+		} );
+
+		it( 'reports the assignees that GitHub skipped as a problem', async () => {
+			github.addAssignees.mockResolvedValueOnce( [ 'Octocat' ] );
+
+			const results = await publish( [ [ 'meta', true ] ], { assignees: [ 'octocat', 'outsider' ] } );
+
+			expect( results[ 0 ]!.failure ).toBeUndefined();
+			expect( results[ 0 ]!.summary!.problems ).toEqual( [ {
+				message: 'Assigning the pull request failed: GitHub did not assign outsider. Check the GitHub logins and their access to the repository.'
+			} ] );
 		} );
 
 		it( 'prunes the fixed findings when a new report branch starts after a merge', async () => {

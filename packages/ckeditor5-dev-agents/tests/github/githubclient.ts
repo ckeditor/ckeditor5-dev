@@ -121,6 +121,18 @@ describe( 'createGitHubClient()', () => {
 		expect( JSON.parse( init.body ) ).toEqual( { labels: [ 'type:docs', 'squad:core' ] } );
 	} );
 
+	it( 'addAssignees() assigns the users to the pull request and returns all its assignees', async () => {
+		fetchMock.mockResolvedValueOnce( jsonResponse( { assignees: [ { login: 'octocat' }, { login: 'other' } ] } ) );
+
+		const assignees = await client.addAssignees( { slug: 'owner/repo', number: 3, assignees: [ 'octocat' ] } );
+		const [ url, init ] = fetchMock.mock.calls[ 0 ]!;
+
+		expect( url ).toBe( 'https://api.github.com/repos/owner/repo/issues/3/assignees' );
+		expect( init.method ).toBe( 'POST' );
+		expect( JSON.parse( init.body ) ).toEqual( { assignees: [ 'octocat' ] } );
+		expect( assignees ).toEqual( [ 'octocat', 'other' ] );
+	} );
+
 	it( 'createComment() posts an issue comment', async () => {
 		await client.createComment( { slug: 'owner/repo', number: 3, body: 'C' } );
 
