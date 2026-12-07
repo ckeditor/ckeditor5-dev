@@ -12,6 +12,7 @@ allowBuilds:
   'protobufjs': false
 
 overrides:
+  '@earendil-works/pi-coding-agent>minimatch@^11': '^11.0.10'
   '@tufjs/models>minimatch@^10': '^11.0.3'
   'glob@^13': '^14.0.3'
   'ignore-walk>minimatch@^10': '^11.0.3'
