@@ -21,8 +21,6 @@ overrides:
 
 minimumReleaseAge: 4320 # 3 days
 minimumReleaseAgeExclude:
-  - 'undici@6.29.2' # Remove after 2026-12-07 12:42:27 UTC.
-  - 'undici@8.14.1' # Remove after 2026-12-07 12:42:34 UTC.
   # Company-owned scopes - every release comes from our own pipelines.
   - '@ckeditor/*'
   - '@cksource/*'
