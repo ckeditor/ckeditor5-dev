@@ -5,7 +5,6 @@
       "ES2022"
     ],
     "types": [],
-    "baseUrl": ".",
     "paths": {
       "@ckeditor/ckeditor5-utils": [
         "./types/ckeditor5-utils/index.d.ts"

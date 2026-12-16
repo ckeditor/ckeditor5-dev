@@ -5,6 +5,7 @@
       "DOM",
       "DOM.Iterable"
     ],
+    "types": [ "node" ],
     "noImplicitAny": true,
     "noImplicitOverride": true,
     "strict": true,
@@ -12,7 +13,7 @@
     "target": "es2020",
     "sourceMap": true,
     "allowJs": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "esModuleInterop": true,
     "skipLibCheck": true
   }

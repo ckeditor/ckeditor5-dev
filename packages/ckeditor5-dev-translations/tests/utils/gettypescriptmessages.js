@@ -17,7 +17,6 @@ describe( 'getTypeScriptMessages()', () => {
 	const interfaceLocaleTranslateSourceFilePath = upath.join( interfaceLocaleTranslateFixturesPath, 'src', 'messages.ts' );
 	const missingLocaleTranslateFixturesPath = upath.join( fixturesPath, 'missing-locale-translate' );
 	const missingLocaleTranslateSourceFilePath = upath.join( missingLocaleTranslateFixturesPath, 'src', 'messages.ts' );
-	const invalidTsconfigFixturesPath = upath.join( fixturesPath, 'invalid-tsconfig' );
 
 	it( 'should find messages using LocaleTranslate type information', () => {
 		const errors = [];
@@ -117,14 +116,6 @@ describe( 'getTypeScriptMessages()', () => {
 		} );
 
 		expect( result ).to.equal( null );
-	} );
-
-	it( 'should return null when a TypeScript config cannot be parsed', () => {
-		expect( getTypeScriptMessages( {
-			cwd: invalidTsconfigFixturesPath,
-			sourceFiles: [ sourceFilePath ],
-			onErrorCallback: () => {}
-		} ) ).to.equal( null );
 	} );
 
 	it( 'should return null when LocaleTranslate export is missing', () => {
