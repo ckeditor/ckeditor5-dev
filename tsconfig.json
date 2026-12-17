@@ -1,8 +1,8 @@
 {
   "compilerOptions": {
     // https://github.com/microsoft/TypeScript/wiki/Node-Target-Mapping
-    "target": "ES2023",
-    "lib": [ "ES2023" ],
+    "target": "ES2025",
+    "lib": [ "ES2025" ],
     "types": [ "node", "vitest/globals" ],
     "moduleDetection": "force",
     "module": "ESNext",
@@ -10,13 +10,11 @@
     "declaration": true,
     "isolatedModules": true,
     "isolatedDeclarations": true,
-    "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "noImplicitAny": true,
     "noImplicitOverride": true
   },
   "include": [
