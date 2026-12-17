@@ -1,6 +1,38 @@
 Changelog
 =========
 
+## [65.3.0](https://github.com/ckeditor/ckeditor5-dev/compare/v65.2.0...v65.3.0) (December 17, 2026)
+
+### Other changes
+
+* **[translations](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-translations)**: Updated the `typescript` dependency to `6.0.3`. When the `tsconfig.json` file of a processed package does not set `module` or `moduleResolution`, imports are now resolved with the TypeScript 6.0 default, `bundler`.
+
+### Released packages
+
+Check out the [Versioning policy](https://ckeditor.com/docs/ckeditor5/latest/framework/guides/support/versioning-policy.html) guide for more information.
+
+<details>
+<summary>Released packages (summary)</summary>
+
+Other releases:
+
+* [@ckeditor/ckeditor5-dev-agents](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-agents/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/ckeditor5-dev-build-tools](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-build-tools/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/ckeditor5-dev-bump-year](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-bump-year/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/ckeditor5-dev-changelog](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-changelog/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/ckeditor5-dev-ci](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-ci/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/ckeditor5-dev-docs](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-docs/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/ckeditor5-dev-license-checker](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-license-checker/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/ckeditor5-dev-manual-server](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-manual-server/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/ckeditor5-dev-release-tools](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-release-tools/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/ckeditor5-dev-stale-bot](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-stale-bot/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/ckeditor5-dev-translations](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-translations/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/ckeditor5-dev-utils](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-utils/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/ckeditor5-dev-web-crawler](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-web-crawler/v/65.3.0): v65.2.0 => v65.3.0
+* [@ckeditor/typedoc-plugins](https://www.npmjs.com/package/@ckeditor/typedoc-plugins/v/65.3.0): v65.2.0 => v65.3.0
+</details>
+
+
 ## [65.2.0](https://github.com/ckeditor/ckeditor5-dev/compare/v65.1.1...v65.2.0) (December 8, 2026)
 
 ### Features
@@ -146,55 +178,6 @@ Other releases:
 * [@ckeditor/ckeditor5-dev-utils](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-utils/v/65.0.0): v64.0.0 => v65.0.0
 * [@ckeditor/ckeditor5-dev-web-crawler](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-web-crawler/v/65.0.0): v64.0.0 => v65.0.0
 * [@ckeditor/typedoc-plugins](https://www.npmjs.com/package/@ckeditor/typedoc-plugins/v/65.0.0): v64.0.0 => v65.0.0
-</details>
-
-
-## [64.0.0](https://github.com/ckeditor/ckeditor5-dev/compare/v63.1.5...v64.0.0) (November 23, 2026)
-
-### MINOR BREAKING CHANGES [ℹ️](https://ckeditor.com/docs/ckeditor5/latest/framework/guides/support/versioning-policy.html#major-and-minor-breaking-changes)
-
-* **[web-crawler](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-web-crawler)**: The crawler now runs pages in `chrome-headless-shell` instead of the full Chrome browser, because it uses noticeably less CPU. With a default install, Puppeteer already downloads it. If you skip the download (for example, with `PUPPETEER_SKIP_DOWNLOAD`), install it with the `puppeteer browsers install chrome-headless-shell` command of the Puppeteer version that the crawler uses, or set `PUPPETEER_EXECUTABLE_PATH`. The full Chrome browser still works, but uses more CPU.
-
-  The crawler also checks pages faster. It reuses browser pages, and after a page loads, it waits until no request has been in progress for 250 ms instead of 500 ms.
-
-### Features
-
-* **[manual-server](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-manual-server)**: The manual test server now loads CKEditor Inspector on demand. Click **Inspector** in the page header to inspect the registered editors.
-
-### Bug fixes
-
-* **[build-tools](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-build-tools)**: The `translations()` plugin now produces the same translation files in every build. Before, it merged the translation files in the order in which `glob` found them, which could change between builds. So the order of the messages could differ, and when two files defined the same message, either value could be used. The files are now merged in the order of their paths.
-* **[manual-server](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-manual-server)**: Editors in open and closed shadow roots now retain their styles in production builds of manual tests.
-
-### Released packages
-
-Check out the [Versioning policy](https://ckeditor.com/docs/ckeditor5/latest/framework/guides/support/versioning-policy.html) guide for more information.
-
-<details>
-<summary>Released packages (summary)</summary>
-
-Minor releases (contain minor breaking changes):
-
-* [@ckeditor/ckeditor5-dev-web-crawler](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-web-crawler/v/64.0.0): v63.1.5 => v64.0.0
-
-Releases containing new features:
-
-* [@ckeditor/ckeditor5-dev-manual-server](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-manual-server/v/64.0.0): v63.1.5 => v64.0.0
-
-Other releases:
-
-* [@ckeditor/ckeditor5-dev-agents](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-agents/v/64.0.0): v63.1.5 => v64.0.0
-* [@ckeditor/ckeditor5-dev-build-tools](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-build-tools/v/64.0.0): v63.1.5 => v64.0.0
-* [@ckeditor/ckeditor5-dev-bump-year](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-bump-year/v/64.0.0): v63.1.5 => v64.0.0
-* [@ckeditor/ckeditor5-dev-changelog](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-changelog/v/64.0.0): v63.1.5 => v64.0.0
-* [@ckeditor/ckeditor5-dev-ci](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-ci/v/64.0.0): v63.1.5 => v64.0.0
-* [@ckeditor/ckeditor5-dev-docs](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-docs/v/64.0.0): v63.1.5 => v64.0.0
-* [@ckeditor/ckeditor5-dev-license-checker](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-license-checker/v/64.0.0): v63.1.5 => v64.0.0
-* [@ckeditor/ckeditor5-dev-release-tools](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-release-tools/v/64.0.0): v63.1.5 => v64.0.0
-* [@ckeditor/ckeditor5-dev-stale-bot](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-stale-bot/v/64.0.0): v63.1.5 => v64.0.0
-* [@ckeditor/ckeditor5-dev-translations](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-translations/v/64.0.0): v63.1.5 => v64.0.0
-* [@ckeditor/ckeditor5-dev-utils](https://www.npmjs.com/package/@ckeditor/ckeditor5-dev-utils/v/64.0.0): v63.1.5 => v64.0.0
-* [@ckeditor/typedoc-plugins](https://www.npmjs.com/package/@ckeditor/typedoc-plugins/v/64.0.0): v63.1.5 => v64.0.0
 </details>
 
 ---
