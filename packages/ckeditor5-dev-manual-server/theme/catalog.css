@@ -154,9 +154,11 @@ a {
 	cursor: pointer;
 }
 
-.app__search-clear:hover {
-	color: var(--text);
-	background: var(--surface-hover);
+@media (hover: hover) {
+	.app__search-clear:hover {
+		color: var(--text);
+		background: var(--surface-hover);
+	}
 }
 
 .app__search:has(.app__search-input:placeholder-shown) .app__search-clear {
@@ -201,8 +203,10 @@ a {
 	transition: border-color 0.12s;
 }
 
-.pkg:hover {
-	border-color: var(--border-strong);
+@media (hover: hover) {
+	.pkg:hover {
+		border-color: var(--border-strong);
+	}
 }
 
 .pkg__header {
@@ -246,9 +250,9 @@ a {
 	cursor: pointer;
 }
 
-/* Favorites card. */
-.pkg--favorites,
-.pkg--favorites:hover {
+/* Favorites card. `.pkg.pkg--favorites` has the specificity of `.pkg:hover` and comes later,
+ * so it keeps its border on hover. */
+.pkg.pkg--favorites {
 	border-color: var(--favorites-border);
 }
 
@@ -282,8 +286,10 @@ a {
 	padding: 0;
 }
 
-.pkg__favorites-clear:hover {
-	color: var(--text);
+@media (hover: hover) {
+	.pkg__favorites-clear:hover {
+		color: var(--text);
+	}
 }
 
 .pkg__favorites-clear:not([hidden]) + .pkg__count {
@@ -321,8 +327,10 @@ a {
 	transition: background 0.08s;
 }
 
-.pkg__link:hover {
-	background: var(--surface-hover);
+@media (hover: hover) {
+	.pkg__link:hover {
+		background: var(--surface-hover);
+	}
 }
 
 .pkg__test-name {
@@ -340,9 +348,11 @@ a {
 	padding: 11px;
 }
 
-.pkg__favorite:hover {
-	color: var(--text);
-	background: var(--surface-hover);
+@media (hover: hover) {
+	.pkg__favorite:hover {
+		color: var(--text);
+		background: var(--surface-hover);
+	}
 }
 
 .pkg__favorite.favorite--active {

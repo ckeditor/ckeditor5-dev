@@ -41,8 +41,10 @@
 	cursor: pointer;
 }
 
-.pill:hover {
-	background: rgb(0 0 0 / 5%);
+@media (hover: hover) {
+	.pill:hover {
+		background: rgb(0 0 0 / 5%);
+	}
 }
 
 .pill:active {
@@ -232,9 +234,11 @@
 	transition: background 0.1s, color 0.1s;
 }
 
-.panel__close:hover {
-	background: rgb(0 0 0 / 5%);
-	color: #0a0a0a;
+@media (hover: hover) {
+	.panel__close:hover {
+		background: rgb(0 0 0 / 5%);
+		color: #0a0a0a;
+	}
 }
 
 .panel__close:focus-visible {
