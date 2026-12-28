@@ -33,7 +33,7 @@
     "date-fns": "^4.0.0",
     "glob": "^14.0.3",
     "inquirer": "^12.5.2",
-    "semver": "^7.6.3",
+    "semver": "^7.8.6",
     "upath": "^2.0.1"
   },
   "devDependencies": {
