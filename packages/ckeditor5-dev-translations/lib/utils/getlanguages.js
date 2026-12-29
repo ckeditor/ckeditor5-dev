@@ -66,6 +66,7 @@ const SUPPORTED_LOCALES = [
 	'sl', // Slovenian
 	'es', // Spanish
 	'es_CO', // Spanish (Colombia)
+	'sw', // Swahili
 	'sv', // Swedish
 	'tt', // Tatar
 	'th', // Thai

@@ -44,6 +44,17 @@ describe( 'getLanguages()', () => {
 		} );
 	} );
 
+	it( 'should return Swahili language', () => {
+		const languages = getLanguages();
+		const languageSwahili = languages.find( item => item.localeCode === 'sw' );
+
+		expect( languageSwahili ).toEqual( {
+			localeCode: 'sw',
+			languageCode: 'sw',
+			languageFileName: 'sw'
+		} );
+	} );
+
 	it( 'should normalize language if it contains special characters', () => {
 		const languages = getLanguages();
 		const languageSerbianLatin = languages.find( l => l.localeCode === 'sr@latin' );
