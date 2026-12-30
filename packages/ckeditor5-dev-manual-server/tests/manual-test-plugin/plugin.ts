@@ -298,6 +298,27 @@ describe( 'manualTestsPlugin()', () => {
 		expect( meta.attrs![ 'data-catalog-href' ] ).to.equal( '/manual/' );
 	} );
 
+	it.each( [
+		{ pullRequestUrl: 'https://github.com/ckeditor/ckeditor5/pull/1234', expected: 'https://github.com/ckeditor/ckeditor5/pull/1234' },
+		{ pullRequestUrl: '', expected: false },
+		{ pullRequestUrl: undefined, expected: false }
+	] )( 'passes the pull request URL to the header (pullRequestUrl: $pullRequestUrl)', async ( { pullRequestUrl, expected } ) => {
+		await createFile( workspaceRoot, 'packages/ckeditor5-foo/manual/foo.manual.html', HEADER_PAGE );
+
+		const plugin = manualTestsPlugin( { paths: [ 'packages/*' ], pullRequestUrl } );
+		( plugin.config as ConfigHook )( {}, { command: 'serve' } );
+		const transformIndexHtml = plugin.transformIndexHtml as TransformIndexHtmlHook;
+
+		( plugin.configResolved as ConfigResolvedHook )( { root: workspaceRoot, base: './' } );
+
+		const result = transformIndexHtml.handler( HEADER_PAGE, {
+			filename: join( workspaceRoot, 'packages/ckeditor5-foo/manual/foo.manual.html' )
+		} ) as { html: string; tags: Array<HtmlTagDescriptor> };
+		const meta = result.tags.find( tag => tag.tag == 'meta' )!;
+
+		expect( meta.attrs![ 'data-pull-request-url' ] ).to.equal( expected );
+	} );
+
 	it( 'injects the favicon and bootstrap for manual pages without <ck-manual-header>', async () => {
 		await createFile( workspaceRoot, 'packages/ckeditor5-foo/manual/foo.manual.html', '<p>No chrome</p>' );
 
