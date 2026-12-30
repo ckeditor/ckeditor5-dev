@@ -5,9 +5,9 @@
  * For licensing, see LICENSE.md.
  */
 
+import fs from 'node:fs';
 import path from 'node:path';
 import minimist from 'minimist';
-import { tools } from '@ckeditor/ckeditor5-dev-utils';
 import checkDependencies from '../lib/checkdependencies.js';
 
 const { packagePaths, options } = parseArguments( process.argv.slice( 2 ) );
@@ -61,8 +61,15 @@ function parseArguments( args ) {
  */
 function getPackagePaths( args ) {
 	if ( !args.length ) {
-		return tools.getDirectories( path.join( process.cwd(), 'packages' ) )
-			.map( packageName => `packages/${ packageName }` );
+		return fs.readdirSync( 'packages' )
+			.map( packageName => `packages/${ packageName }` )
+			.filter( packagePath => {
+				try {
+					return fs.statSync( packagePath ).isDirectory();
+				} catch {
+					return false;
+				}
+			} );
 	}
 
 	const PACKAGE_RELATIVE_PATH_REGEXP = /packages\/ckeditor5?-[^/]+/;
