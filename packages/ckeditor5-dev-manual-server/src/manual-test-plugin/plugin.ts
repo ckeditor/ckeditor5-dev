@@ -35,6 +35,7 @@ export interface ManualTestsPluginOptions {
 	paths: Array<string>;
 	include?: Array<string>;
 	language?: string;
+	pullRequestUrl?: string;
 }
 
 // The custom element that opts a page into the test chrome. The component script and its data
@@ -259,7 +260,8 @@ export function manualTestsPlugin( options: ManualTestsPluginOptions ): Plugin {
 					tags.push( ...createManualHeaderTags(
 						entry,
 						getManualHeaderScriptPublicPath(),
-						toBaseCatalogPath( base, entry.htmlFilePath )
+						toBaseCatalogPath( base, entry.htmlFilePath ),
+						options.pullRequestUrl
 					) );
 				}
 
@@ -272,14 +274,16 @@ export function manualTestsPlugin( options: ManualTestsPluginOptions ): Plugin {
 /**
  * Injection contract for the `<ck-manual-header>` component, added to `<head>` only when the
  * page source contains the element:
- * - a `<meta>` carrying the package name and the base-aware catalog href the component reads;
+ * - a `<meta>` carrying the package name, the base-aware catalog href and the optional pull request URL
+ *   the component reads;
  * - the module `<script>` that defines the custom element (folded into the page bundle under
  *   `bundledDev`, which is fine — it still executes).
  */
 function createManualHeaderTags(
 	entry: ManualPageEntry,
 	headerScriptPublicPath: string,
-	catalogHref: string
+	catalogHref: string,
+	pullRequestUrl?: string
 ): Array<HtmlTagDescriptor> {
 	return [
 		{
@@ -287,7 +291,9 @@ function createManualHeaderTags(
 			attrs: {
 				'name': MANUAL_HEADER_ELEMENT,
 				'data-package-name': entry.packageName,
-				'data-catalog-href': catalogHref
+				'data-catalog-href': catalogHref,
+				// Vite skips an attribute set to `false`, but writes `undefined` as text.
+				'data-pull-request-url': pullRequestUrl || false
 			},
 			injectTo: 'head'
 		},
