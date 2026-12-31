@@ -9,6 +9,7 @@ import { vi, describe, it, beforeEach, expect, type MockInstance } from 'vitest'
 import { validateLicenseFiles } from '../src/validate-license-files.js';
 import { glob, readFile, writeFile } from 'node:fs/promises';
 import { findPackageJSON } from 'node:module';
+import upath from 'upath';
 
 vi.mock( 'node:fs/promises' );
 vi.mock( 'node:module' );
@@ -28,9 +29,17 @@ describe( 'validateLicenseFiles', () => {
 		consoleInfoMock = vi.spyOn( console, 'info' ).mockImplementation( () => {} );
 		consoleErrorMock = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 
-		vi.mocked( findPackageJSON ).mockImplementation( dependencyName => `root/dir/node_modules/${ dependencyName }/package.json` );
+		vi.mocked( findPackageJSON ).mockImplementation( ( dependencyName, parentPath ) => {
+			// The real `findPackageJSON()` throws when it gets a relative path.
+			if ( !upath.isAbsolute( parentPath as string ) ) {
+				throw new TypeError( 'Invalid URL' );
+			}
+
+			return `root/dir/node_modules/${ dependencyName }/package.json`;
+		} );
 		vi.mocked( readFile ).mockImplementation( async path => {
-			const key = path as string;
+			// The keys of `fileContentMap` are relative, but the `package.json` file of a package is read by its absolute path.
+			const key = upath.relative( process.cwd(), path as string );
 
 			if ( key in fileContentMap ) {
 				return fileContentMap[ key ]!;
@@ -141,7 +150,7 @@ describe( 'validateLicenseFiles', () => {
 
 				// Node.js starts the lookup in the directory of the given file. For a directory path it would start in the parent directory.
 				expect( findPackageJSON ).toHaveBeenCalledTimes( 1 );
-				expect( findPackageJSON ).toHaveBeenCalledWith( 'helperUtilTool', 'root/dir/package.json' );
+				expect( findPackageJSON ).toHaveBeenCalledWith( 'helperUtilTool', upath.resolve( 'root/dir/package.json' ) );
 			} );
 
 			it( 'license with an additional dependency from an override', async () => {
@@ -202,6 +211,44 @@ describe( 'validateLicenseFiles', () => {
 					'The following libraries are included in TestProject™ under the [MIT license](https://opensource.org/licenses/MIT):',
 					'',
 					'* helperUtilTool - Copyright (c) the Actual Dev.'
+				] );
+
+				const exitCode = await validateLicenseFiles( options );
+
+				expect( exitCode ).toEqual( 0 );
+
+				expect( consoleInfoMock ).toHaveBeenCalledTimes( 3 );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 1, 'Validating licenses in following packages:' );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 2, ' - project-root-package' );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 3, '\nValidation complete.' );
+				expect( consoleErrorMock ).toHaveBeenCalledTimes( 0 );
+			} );
+
+			it( 'license with an overridden dependency which has `ckeditor` in its name', async () => {
+				options.shouldProcessRoot = true;
+				options.copyrightOverrides = [ {
+					packageName: 'project-root-package',
+					dependencies: [ {
+						license: 'MIT',
+						name: 'third-party-ckeditor-plugin',
+						copyright: 'Copyright (c) the Plugin Dev.',
+						version: '1.2.3'
+					} ]
+				} ];
+				fileContentMap[ 'root/dir/node_modules/third-party-ckeditor-plugin/package.json' ] = JSON.stringify( { version: '1.2.3' } );
+				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
+					name: 'project-root-package',
+					dependencies: {
+						// The tool does not list the packages of CKEditor, so it does not look for their licenses.
+						'@ckeditor/ckeditor5-utils': '^1.0.0',
+						'third-party-ckeditor-plugin': '^1.2.3'
+					}
+				} );
+				fileContentMap[ 'root/dir/LICENSE.md' ] = getLicense( 'short', [
+					'',
+					'The following libraries are included in TestProject™ under the [MIT license](https://opensource.org/licenses/MIT):',
+					'',
+					'* third-party-ckeditor-plugin - Copyright (c) the Plugin Dev.'
 				] );
 
 				const exitCode = await validateLicenseFiles( options );
@@ -1344,7 +1391,7 @@ describe( 'validateLicenseFiles', () => {
 
 				// The installed version is looked up from the `package.json` file of the package that has the override.
 				expect( findPackageJSON ).toHaveBeenCalledTimes( 1 );
-				expect( findPackageJSON ).toHaveBeenCalledWith( 'helperManagerFactory', 'root/dir/packages/package-b/package.json' );
+				expect( findPackageJSON ).toHaveBeenCalledWith( 'helperManagerFactory', upath.resolve( 'root/dir/packages/package-b/package.json' ) );
 			} );
 
 			it( 'license file is empty', async () => {

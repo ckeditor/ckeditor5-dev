@@ -186,10 +186,9 @@ export async function validateLicenseFiles( {
 }
 
 async function getPackageDependencyMap( packagePath: string, copyrightOverrides: Array<CopyrightOverride> ): Promise<DependencyMap> {
-	const pkgJsonPath = upath.join( packagePath, 'package.json' );
+	const pkgJsonPath = upath.resolve( packagePath, 'package.json' );
 	const pkgJsonContent = JSON.parse( await readFile( pkgJsonPath, 'utf-8' ) );
-	const dependencyNames = Object.keys( pkgJsonContent.dependencies || {} )
-		.filter( dependency => !dependency.match( /(ckeditor)|(cksource)/i ) );
+	const dependencyNames = Object.keys( pkgJsonContent.dependencies || {} );
 
 	const packageName = pkgJsonContent.name;
 
@@ -208,7 +207,7 @@ async function getPackageDependencyMap( packagePath: string, copyrightOverrides:
 		dependencyMap.invalidOverrides = await getInvalidOverrides( copyrightOverridesPackage.dependencies, dependencyNames, pkgJsonPath );
 	}
 
-	for ( const dependencyName of dependencyNames ) {
+	for ( const dependencyName of dependencyNames.filter( dependency => !dependency.match( /(ckeditor)|(cksource)/i ) ) ) {
 		// If override already exists, skip parsing the dependency.
 		if ( dependencyMap.dependencies.some( ( { name } ) => name === dependencyName ) ) {
 			continue;
