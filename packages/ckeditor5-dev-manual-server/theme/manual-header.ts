@@ -26,6 +26,8 @@ const TEMPLATE = /* html */ `
 	<div class="bar">
 		<a class="pill back" title="Back to test index">&larr; All tests</a>
 		<span class="divider" aria-hidden="true"></span>
+		<a class="pill pull-request pull-request-only" title="Open the pull request on GitHub" target="_blank"></a>
+		<span class="divider pull-request-only" aria-hidden="true"></span>
 		<span class="label">
 			<button type="button" class="pill favorite" data-action="favorite"></button>
 			<span class="label__name" data-field="name"></span>
@@ -57,11 +59,11 @@ const TEMPLATE = /* html */ `
 
 /**
  * `<ck-manual-header>` renders the manual test chrome: a header bar with the test name,
- * package name, back-to-index link and favorite toggle, plus a collapsible instructions
- * panel that projects the element's light-DOM children (default slot).
+ * package name, back-to-index link, optional pull request link and favorite toggle, plus
+ * a collapsible instructions panel that projects the element's light-DOM children (default slot).
  *
- * The manual test server injects a `<meta name="ck-manual-header">` carrying the package
- * name and the base-aware catalog href, and the `<script>` that defines this
+ * The manual test server injects a `<meta name="ck-manual-header">` carrying the package name,
+ * the base-aware catalog href and the optional pull request URL, and the `<script>` that defines this
  * element — only on pages whose source contains `<ck-manual-header`. Pages without the
  * element render with no chrome. The invisible environment setup (license key, inspector,
  * refresh prompt) lives in `manual-bootstrap.ts` and is injected into every manual test page.
@@ -106,6 +108,10 @@ class ManualHeaderElement extends HTMLElement {
 			element.textContent = data.packageName;
 		}
 
+		if ( data.pullRequestUrl ) {
+			this._showPullRequestLink( data.pullRequestUrl );
+		}
+
 		this._renderFavoriteAction( loadFavoriteIds() );
 		this._setUpInstructions();
 		this._setUpActions( shadow );
@@ -121,6 +127,14 @@ class ManualHeaderElement extends HTMLElement {
 		const headingText = heading?.textContent?.trim();
 
 		return headingText || document.title.trim() || getSlugFromLocation();
+	}
+
+	private _showPullRequestLink( pullRequestUrl: string ): void {
+		const link = this.shadowRoot!.querySelector<HTMLAnchorElement>( '.pull-request' )!;
+
+		link.href = pullRequestUrl;
+		link.textContent = `PR #${ pullRequestUrl.split( '/' ).pop() }`;
+		this.toggleAttribute( 'has-pull-request', true );
 	}
 
 	/**
@@ -199,12 +213,13 @@ class ManualHeaderElement extends HTMLElement {
 	}
 }
 
-function readManualHeaderData(): { packageName: string; catalogHref: string } {
+function readManualHeaderData(): { packageName: string; catalogHref: string; pullRequestUrl?: string } {
 	const meta = document.querySelector<HTMLMetaElement>( `meta[name="${ MANUAL_HEADER_DATA_META }"]` );
 
 	return {
 		packageName: meta?.dataset.packageName || '',
-		catalogHref: meta?.dataset.catalogHref || '/'
+		catalogHref: meta?.dataset.catalogHref || '/',
+		pullRequestUrl: meta?.dataset.pullRequestUrl
 	};
 }
 

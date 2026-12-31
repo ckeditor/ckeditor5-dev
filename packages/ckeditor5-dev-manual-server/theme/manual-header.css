@@ -137,7 +137,8 @@
 	fill: currentColor;
 }
 
-:host( :not( [ has-instructions ] ) ) .instructions-only {
+:host( :not( [ has-instructions ] ) ) .instructions-only,
+:host( :not( [ has-pull-request ] ) ) .pull-request-only {
 	display: none;
 }
 

@@ -29,6 +29,17 @@ manualTestsPlugin( {
 
 For example, start the manual test server in Polish using `CK_LANGUAGE=pl pnpm manual`.
 
+## Linking the pull request
+
+Pass the URL of a pull request to `manualTestsPlugin()` to show a link to it in the header of manual tests. Without the URL, the header shows no link.
+
+```ts
+manualTestsPlugin( {
+	paths: [ 'packages/*' ],
+	pullRequestUrl: 'https://github.com/ckeditor/ckeditor5/pull/1234'
+} )
+```
+
 ## Preserving production CSS order
 
 Vite may order extracted stylesheets differently from their source imports in multi-page production builds. Add `preserveCssImportOrderPlugin()` to keep the CSS cascade consistent with the bundled development server:

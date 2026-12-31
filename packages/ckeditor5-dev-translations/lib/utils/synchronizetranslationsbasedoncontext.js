@@ -52,7 +52,9 @@ export default async function synchronizeTranslationsBasedOnContext( {
 		const sourceMessagesForPackage = Object.keys( contextContent )
 			.map( messageId => sourceMessages.find( message => message.id === messageId ) )
 			.filter( Boolean );
-		const translationFilePaths = glob.sync( upath.join( packagePath, TRANSLATION_FILES_PATH, '*.ts' ) ).sort();
+		const translationFilePaths = glob.sync( upath.join( packagePath, TRANSLATION_FILES_PATH, '*.ts' ) )
+			.map( filePath => upath.normalize( filePath ) )
+			.sort();
 		const englishTranslationFilePath = translationFilePaths.find( filePath => filePath.endsWith( 'en.ts' ) );
 
 		// The English file is missing in the dry run for a new package, and in a package without contexts. Use an empty dictionary.
