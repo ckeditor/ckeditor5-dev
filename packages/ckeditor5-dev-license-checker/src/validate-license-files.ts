@@ -10,11 +10,24 @@ import upath from 'upath';
 
 type CopyrightOverride = {
 	packageName: string;
-	dependencies: Array<{
-		license: string;
-		name: string;
-		copyright: string;
-	}>;
+	dependencies: Array<DependencyOverride | AdditionalDependency>;
+};
+
+type DependencyCopyright = {
+	license: string;
+	name: string;
+	copyright: string;
+};
+
+// Replaces the license and copyright of a dependency from `package.json`. `version` is the installed version that they were checked for.
+type DependencyOverride = DependencyCopyright & {
+	version: string;
+	additional?: false;
+};
+
+// Adds a library that is not a dependency in `package.json`, for example a bundled one.
+type AdditionalDependency = DependencyCopyright & {
+	additional: true;
 };
 
 type DependencyMap = {
@@ -25,6 +38,7 @@ type DependencyMap = {
 		license?: string;
 		copyright?: string;
 	}>;
+	invalidOverrides: Array<string>;
 };
 
 type ProcessingResult =
@@ -48,7 +62,9 @@ const conjunctionFormatter = new Intl.ListFormat( 'en', { style: 'long', type: '
  * @param options.rootDir Base directory.
  * @param options.projectName Project name referred to in the licenses.
  * @param options.mainPackageName Designated package that contains collected licenses from all other packages.
- * @param options.copyrightOverrides Map of of copyright that can both add new ones, as well as override existing ones.
+ * @param options.copyrightOverrides Copyright data for the libraries where the tool cannot find it. An entry for a dependency from
+ * `package.json` must set `version` to the installed version that the data was checked for. An entry for a library that is not
+ * in `package.json` must set `additional: true`.
  *
  * @returns Exit code of the script that indicates whether it passed or errored.
  */
@@ -98,6 +114,15 @@ export async function validateLicenseFiles( {
 
 	console.info( 'Validating licenses in following packages:' );
 	console.info( dependencyMaps.map( ( { packageName } ) => ` - ${ packageName }` ).join( '\n' ) );
+
+	const invalidOverrideLists = getInvalidOverrideLists( dependencyMaps );
+
+	if ( invalidOverrideLists.length ) {
+		console.error( '\n❌ Following packages include copyright overrides that are not valid. Please update them:\n' );
+		console.error( invalidOverrideLists.join( '\n' ) );
+
+		return 1;
+	}
 
 	const missingCopyrightLists = getMissingCopyrightLists( dependencyMaps );
 
@@ -161,17 +186,17 @@ export async function validateLicenseFiles( {
 }
 
 async function getPackageDependencyMap( packagePath: string, copyrightOverrides: Array<CopyrightOverride> ): Promise<DependencyMap> {
-	const pkgJsonPath = upath.join( packagePath, 'package.json' );
+	const pkgJsonPath = upath.resolve( packagePath, 'package.json' );
 	const pkgJsonContent = JSON.parse( await readFile( pkgJsonPath, 'utf-8' ) );
-	const dependencyNames = Object.keys( pkgJsonContent.dependencies || {} )
-		.filter( dependency => !dependency.match( /(ckeditor)|(cksource)/i ) );
+	const dependencyNames = Object.keys( pkgJsonContent.dependencies || {} );
 
 	const packageName = pkgJsonContent.name;
 
 	const dependencyMap: DependencyMap = {
 		packageName,
 		packagePath,
-		dependencies: []
+		dependencies: [],
+		invalidOverrides: []
 	};
 
 	const copyrightOverridesPackage = copyrightOverrides
@@ -179,9 +204,10 @@ async function getPackageDependencyMap( packagePath: string, copyrightOverrides:
 
 	if ( copyrightOverridesPackage ) {
 		dependencyMap.dependencies.push( ...copyrightOverridesPackage.dependencies );
+		dependencyMap.invalidOverrides = await getInvalidOverrides( copyrightOverridesPackage.dependencies, dependencyNames, pkgJsonPath );
 	}
 
-	for ( const dependencyName of dependencyNames ) {
+	for ( const dependencyName of dependencyNames.filter( dependency => !dependency.match( /(ckeditor)|(cksource)/i ) ) ) {
 		// If override already exists, skip parsing the dependency.
 		if ( dependencyMap.dependencies.some( ( { name } ) => name === dependencyName ) ) {
 			continue;
@@ -191,7 +217,7 @@ async function getPackageDependencyMap( packagePath: string, copyrightOverrides:
 		dependencyMap.dependencies.push( dependencyData );
 
 		try {
-			const dependencyPkgJsonPath = findPackageJSON( dependencyName, packagePath )!;
+			const dependencyPkgJsonPath = findPackageJSON( dependencyName, pkgJsonPath )!;
 			const dependencyPkgJsonContent = JSON.parse( await readFile( dependencyPkgJsonPath, 'utf-8' ) );
 
 			dependencyData.license = dependencyPkgJsonContent.license;
@@ -203,6 +229,74 @@ async function getPackageDependencyMap( packagePath: string, copyrightOverrides:
 	}
 
 	return dependencyMap;
+}
+
+async function getInvalidOverrides(
+	overrides: CopyrightOverride['dependencies'],
+	dependencyNames: Array<string>,
+	pkgJsonPath: string
+): Promise<Array<string>> {
+	const invalidOverrides: Array<string> = [];
+
+	for ( const override of overrides ) {
+		const isDependency = dependencyNames.includes( override.name );
+
+		if ( override.additional ) {
+			if ( isDependency ) {
+				invalidOverrides.push( `${ override.name }: it is in \`dependencies\`. Remove \`additional: true\` and set \`version\`.` );
+			}
+
+			continue;
+		}
+
+		const { name, version } = override;
+
+		if ( !isDependency ) {
+			invalidOverrides.push(
+				`${ name }: it is not in \`dependencies\`. Remove the override or set \`additional: true\` to keep it.`
+			);
+
+			continue;
+		}
+
+		const installedVersion = await getInstalledVersion( name, pkgJsonPath );
+
+		if ( !installedVersion ) {
+			invalidOverrides.push( `${ name }: the dependency is not installed, so the override cannot be checked.` );
+		} else if ( !version ) {
+			invalidOverrides.push(
+				`${ name }: the override has no \`version\`. Check the license of version ${ installedVersion } and set \`version\` to it.`
+			);
+		} else if ( version !== installedVersion ) {
+			invalidOverrides.push(
+				`${ name }: the override is for version ${ version }, but ${ installedVersion } is installed. ` +
+				'Check the license and update the override.'
+			);
+		}
+	}
+
+	return invalidOverrides;
+}
+
+async function getInstalledVersion( dependencyName: string, pkgJsonPath: string ): Promise<string | undefined> {
+	try {
+		const dependencyPkgJsonPath = findPackageJSON( dependencyName, pkgJsonPath )!;
+		const dependencyPkgJsonContent = JSON.parse( await readFile( dependencyPkgJsonPath, 'utf-8' ) );
+
+		return dependencyPkgJsonContent.version;
+	} catch {
+		// `findPackageJSON()` throws when the dependency is not installed.
+	}
+}
+
+function getInvalidOverrideLists( dependencyMaps: Array<DependencyMap> ): Array<string> {
+	return dependencyMaps
+		.filter( ( { invalidOverrides } ) => invalidOverrides.length )
+		.map( ( { packageName, invalidOverrides } ) => [
+			`${ packageName }:`,
+			...invalidOverrides.map( invalidOverride => ` - ${ invalidOverride }` ),
+			''
+		].join( '\n' ) );
 }
 
 function getMissingCopyrightLists( dependencyMaps: Array<DependencyMap> ): Array<string> {
