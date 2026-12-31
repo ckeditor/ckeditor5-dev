@@ -64,9 +64,9 @@ describe( 'validateLicenseFiles', () => {
 		} );
 
 		fileContentMap = {
-			'root/dir/node_modules/helperUtilTool/package.json': JSON.stringify( { license: 'MIT' } ),
+			'root/dir/node_modules/helperUtilTool/package.json': JSON.stringify( { license: 'MIT', version: '12.34.56' } ),
 			'root/dir/node_modules/helperUtilTool/LICENSE.md': 'Copyright (C) 1970-2070 the Best Dev',
-			'root/dir/node_modules/helperManagerFactory/package.json': JSON.stringify( { license: 'BSD-3-Clause' } ),
+			'root/dir/node_modules/helperManagerFactory/package.json': JSON.stringify( { license: 'BSD-3-Clause', version: '7.8.9' } ),
 			'root/dir/node_modules/helperManagerFactory/license': 'Copyright (c) 2019 Joe Shmo.',
 
 			'root/dir/package.json': JSON.stringify( { name: 'project-root-package' } ),
@@ -138,6 +138,10 @@ describe( 'validateLicenseFiles', () => {
 				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 2, ' - project-root-package' );
 				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 3, '\nValidation complete.' );
 				expect( consoleErrorMock ).toHaveBeenCalledTimes( 0 );
+
+				// Node.js starts the lookup in the directory of the given file. For a directory path it would start in the parent directory.
+				expect( findPackageJSON ).toHaveBeenCalledTimes( 1 );
+				expect( findPackageJSON ).toHaveBeenCalledWith( 'helperUtilTool', 'root/dir/package.json' );
 			} );
 
 			it( 'license with an additional dependency from an override', async () => {
@@ -147,7 +151,8 @@ describe( 'validateLicenseFiles', () => {
 					dependencies: [ {
 						license: 'MIT',
 						name: 'hidden-helper',
-						copyright: 'Copyright (c) 2025 the Sneaky Dev.'
+						copyright: 'Copyright (c) 2025 the Sneaky Dev.',
+						additional: true
 					} ]
 				} ];
 				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
@@ -182,7 +187,8 @@ describe( 'validateLicenseFiles', () => {
 					dependencies: [ {
 						license: 'MIT',
 						name: 'helperUtilTool',
-						copyright: 'Copyright (c) the Actual Dev.'
+						copyright: 'Copyright (c) the Actual Dev.',
+						version: '12.34.56'
 					} ]
 				} ];
 				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
@@ -216,7 +222,8 @@ describe( 'validateLicenseFiles', () => {
 					dependencies: [ {
 						license: 'MIT',
 						name: 'helperUtilTool',
-						copyright: 'Copyright (c) the Actual Dev.'
+						copyright: 'Copyright (c) the Actual Dev.',
+						version: '12.34.56'
 					} ]
 				} ];
 				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
@@ -588,7 +595,8 @@ describe( 'validateLicenseFiles', () => {
 					dependencies: [ {
 						license: 'MIT',
 						name: 'hidden-helper',
-						copyright: 'Copyright (c) 2025 the Sneaky Dev.'
+						copyright: 'Copyright (c) 2025 the Sneaky Dev.',
+						additional: true
 					} ]
 				} ];
 				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
@@ -625,7 +633,8 @@ describe( 'validateLicenseFiles', () => {
 					dependencies: [ {
 						license: 'MIT',
 						name: 'helperUtilTool',
-						copyright: 'Copyright (c) the Actual Dev.'
+						copyright: 'Copyright (c) the Actual Dev.',
+						version: '12.34.56'
 					} ]
 				} ];
 				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
@@ -661,7 +670,8 @@ describe( 'validateLicenseFiles', () => {
 					dependencies: [ {
 						license: 'MIT',
 						name: 'helperUtilTool',
-						copyright: 'Copyright (c) the Actual Dev.'
+						copyright: 'Copyright (c) the Actual Dev.',
+						version: '12.34.56'
 					} ]
 				} ];
 				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
@@ -1099,6 +1109,244 @@ describe( 'validateLicenseFiles', () => {
 				].join( '\n' ) );
 			} );
 
+			it( 'override of a dependency which is not in `package.json`', async () => {
+				options.shouldProcessRoot = true;
+				options.copyrightOverrides = [ {
+					packageName: 'project-root-package',
+					dependencies: [ {
+						license: 'MIT',
+						name: 'removed-helper',
+						copyright: 'Copyright (c) 2025 the Former Dev.',
+						version: '1.0.0'
+					} ]
+				} ];
+
+				const exitCode = await validateLicenseFiles( options );
+
+				expect( exitCode ).toEqual( 1 );
+
+				expect( consoleInfoMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 1, 'Validating licenses in following packages:' );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 2, ' - project-root-package' );
+				expect( consoleErrorMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 1,
+					'\n❌ Following packages include copyright overrides that are not valid. Please update them:\n'
+				);
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 2, [
+					'project-root-package:',
+					' - removed-helper: it is not in `dependencies`. Remove the override or set `additional: true` to keep it.',
+					''
+				].join( '\n' ) );
+			} );
+
+			it( 'override for another version of the dependency than the installed one', async () => {
+				options.shouldProcessRoot = true;
+				options.copyrightOverrides = [ {
+					packageName: 'project-root-package',
+					dependencies: [ {
+						license: 'MIT',
+						name: 'helperUtilTool',
+						copyright: 'Copyright (c) the Actual Dev.',
+						version: '12.0.0'
+					} ]
+				} ];
+				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
+					name: 'project-root-package',
+					dependencies: {
+						helperUtilTool: '^12.34.56'
+					}
+				} );
+
+				const exitCode = await validateLicenseFiles( options );
+
+				expect( exitCode ).toEqual( 1 );
+
+				expect( consoleInfoMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 1, 'Validating licenses in following packages:' );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 2, ' - project-root-package' );
+				expect( consoleErrorMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 1,
+					'\n❌ Following packages include copyright overrides that are not valid. Please update them:\n'
+				);
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 2, [
+					'project-root-package:',
+					' - helperUtilTool: the override is for version 12.0.0, but 12.34.56 is installed. Check the license and update the override.',
+					''
+				].join( '\n' ) );
+			} );
+
+			it( 'override without the version of the dependency', async () => {
+				options.shouldProcessRoot = true;
+				options.copyrightOverrides = [ {
+					packageName: 'project-root-package',
+					// The types require `version`, but a JavaScript caller can skip it.
+					dependencies: [ {
+						license: 'MIT',
+						name: 'helperUtilTool',
+						copyright: 'Copyright (c) the Actual Dev.'
+					} as any ]
+				} ];
+				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
+					name: 'project-root-package',
+					dependencies: {
+						helperUtilTool: '^12.34.56'
+					}
+				} );
+
+				const exitCode = await validateLicenseFiles( options );
+
+				expect( exitCode ).toEqual( 1 );
+
+				expect( consoleInfoMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 1, 'Validating licenses in following packages:' );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 2, ' - project-root-package' );
+				expect( consoleErrorMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 1,
+					'\n❌ Following packages include copyright overrides that are not valid. Please update them:\n'
+				);
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 2, [
+					'project-root-package:',
+					' - helperUtilTool: the override has no `version`. Check the license of version 12.34.56 and set `version` to it.',
+					''
+				].join( '\n' ) );
+			} );
+
+			it( 'override of a dependency which is not installed', async () => {
+				vi.mocked( findPackageJSON ).mockImplementation( () => {
+					throw new Error( 'Cannot find package.' );
+				} );
+
+				options.shouldProcessRoot = true;
+				options.copyrightOverrides = [ {
+					packageName: 'project-root-package',
+					dependencies: [ {
+						license: 'MIT',
+						name: 'helperUtilTool',
+						copyright: 'Copyright (c) the Actual Dev.',
+						version: '12.34.56'
+					} ]
+				} ];
+				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
+					name: 'project-root-package',
+					dependencies: {
+						helperUtilTool: '^12.34.56'
+					}
+				} );
+
+				const exitCode = await validateLicenseFiles( options );
+
+				expect( exitCode ).toEqual( 1 );
+
+				expect( consoleInfoMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 1, 'Validating licenses in following packages:' );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 2, ' - project-root-package' );
+				expect( consoleErrorMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 1,
+					'\n❌ Following packages include copyright overrides that are not valid. Please update them:\n'
+				);
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 2, [
+					'project-root-package:',
+					' - helperUtilTool: the dependency is not installed, so the override cannot be checked.',
+					''
+				].join( '\n' ) );
+			} );
+
+			it( 'additional library which is a dependency in `package.json`', async () => {
+				options.shouldProcessRoot = true;
+				options.copyrightOverrides = [ {
+					packageName: 'project-root-package',
+					dependencies: [ {
+						license: 'MIT',
+						name: 'helperUtilTool',
+						copyright: 'Copyright (c) the Actual Dev.',
+						additional: true
+					} ]
+				} ];
+				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
+					name: 'project-root-package',
+					dependencies: {
+						helperUtilTool: '^12.34.56'
+					}
+				} );
+
+				const exitCode = await validateLicenseFiles( options );
+
+				expect( exitCode ).toEqual( 1 );
+
+				expect( consoleInfoMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 1, 'Validating licenses in following packages:' );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 2, ' - project-root-package' );
+				expect( consoleErrorMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 1,
+					'\n❌ Following packages include copyright overrides that are not valid. Please update them:\n'
+				);
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 2, [
+					'project-root-package:',
+					' - helperUtilTool: it is in `dependencies`. Remove `additional: true` and set `version`.',
+					''
+				].join( '\n' ) );
+			} );
+
+			it( 'overrides which are not valid in multiple packages', async () => {
+				options.shouldProcessPackages = true;
+				options.copyrightOverrides = [ {
+					packageName: 'package-a',
+					dependencies: [ {
+						license: 'MIT',
+						name: 'removed-helper',
+						copyright: 'Copyright (c) 2025 the Former Dev.',
+						version: '1.0.0'
+					} ]
+				}, {
+					packageName: 'package-b',
+					dependencies: [ {
+						license: 'MIT',
+						name: 'removed-tool',
+						copyright: 'Copyright (c) 2025 the Former Dev.',
+						version: '2.0.0'
+					}, {
+						license: 'BSD-3-Clause',
+						name: 'helperManagerFactory',
+						copyright: 'Copyright (c) 2019 Joe Shmo.',
+						version: '7.0.0'
+					} ]
+				} ];
+				fileContentMap[ 'root/dir/packages/package-b/package.json' ] = JSON.stringify( {
+					name: 'package-b',
+					dependencies: {
+						helperManagerFactory: '^7.8.9'
+					}
+				} );
+
+				const exitCode = await validateLicenseFiles( options );
+
+				expect( exitCode ).toEqual( 1 );
+
+				expect( consoleInfoMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 1, 'Validating licenses in following packages:' );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 2, [
+					' - package-a',
+					' - package-b'
+				].join( '\n' ) );
+				expect( consoleErrorMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 1,
+					'\n❌ Following packages include copyright overrides that are not valid. Please update them:\n'
+				);
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 2, [
+					'package-a:',
+					' - removed-helper: it is not in `dependencies`. Remove the override or set `additional: true` to keep it.',
+					'',
+					'package-b:',
+					' - removed-tool: it is not in `dependencies`. Remove the override or set `additional: true` to keep it.',
+					' - helperManagerFactory: the override is for version 7.0.0, but 7.8.9 is installed. Check the license and update the override.',
+					''
+				].join( '\n' ) );
+
+				// The installed version is looked up from the `package.json` file of the package that has the override.
+				expect( findPackageJSON ).toHaveBeenCalledTimes( 1 );
+				expect( findPackageJSON ).toHaveBeenCalledWith( 'helperManagerFactory', 'root/dir/packages/package-b/package.json' );
+			} );
+
 			it( 'license file is empty', async () => {
 				options.shouldProcessRoot = true;
 				fileContentMap[ 'root/dir/LICENSE.md' ] = '';
@@ -1185,7 +1433,8 @@ describe( 'validateLicenseFiles', () => {
 					dependencies: [ {
 						license: 'MIT',
 						name: 'hidden-helper',
-						copyright: 'Copyright (c) 2025 the Sneaky Dev.'
+						copyright: 'Copyright (c) 2025 the Sneaky Dev.',
+						additional: true
 					} ]
 				} ];
 				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
@@ -1263,7 +1512,8 @@ describe( 'validateLicenseFiles', () => {
 					dependencies: [ {
 						license: 'MIT',
 						name: 'hidden-helper',
-						copyright: 'Copyright (c) 2025 the Sneaky Dev.'
+						copyright: 'Copyright (c) 2025 the Sneaky Dev.',
+						additional: true
 					} ]
 				} ];
 
@@ -1318,7 +1568,8 @@ describe( 'validateLicenseFiles', () => {
 					dependencies: [ {
 						license: 'MIT',
 						name: 'hidden-helper',
-						copyright: 'Copyright (c) 2025 the Sneaky Dev.'
+						copyright: 'Copyright (c) 2025 the Sneaky Dev.',
+						additional: true
 					} ]
 				} ];
 
@@ -1510,7 +1761,8 @@ describe( 'validateLicenseFiles', () => {
 					dependencies: [ {
 						license: 'MIT',
 						name: 'hidden-helper',
-						copyright: 'Copyright (c) 2025 the Sneaky Dev.'
+						copyright: 'Copyright (c) 2025 the Sneaky Dev.',
+						additional: true
 					} ]
 				} ];
 				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
@@ -1607,7 +1859,8 @@ describe( 'validateLicenseFiles', () => {
 					dependencies: [ {
 						license: 'MIT',
 						name: 'hidden-helper',
-						copyright: 'Copyright (c) 2025 the Sneaky Dev.'
+						copyright: 'Copyright (c) 2025 the Sneaky Dev.',
+						additional: true
 					} ]
 				} ];
 
@@ -1678,6 +1931,44 @@ describe( 'validateLicenseFiles', () => {
 				expect( writeFile ).toHaveBeenNthCalledWith( 1, 'root/dir/LICENSE.md', expectedLicense1, 'utf-8' );
 				expect( writeFile ).toHaveBeenNthCalledWith( 2, 'root/dir/packages/package-a/LICENSE.md', expectedLicense2, 'utf-8' );
 				expect( writeFile ).toHaveBeenNthCalledWith( 3, 'root/dir/packages/package-b/LICENSE.md', expectedLicense3, 'utf-8' );
+			} );
+
+			it( 'override for another version of the dependency than the installed one', async () => {
+				options.shouldProcessRoot = true;
+				options.copyrightOverrides = [ {
+					packageName: 'project-root-package',
+					dependencies: [ {
+						license: 'MIT',
+						name: 'helperUtilTool',
+						copyright: 'Copyright (c) the Actual Dev.',
+						version: '12.0.0'
+					} ]
+				} ];
+				fileContentMap[ 'root/dir/package.json' ] = JSON.stringify( {
+					name: 'project-root-package',
+					dependencies: {
+						helperUtilTool: '^12.34.56'
+					}
+				} );
+
+				const exitCode = await validateLicenseFiles( options );
+
+				expect( exitCode ).toEqual( 1 );
+
+				expect( consoleInfoMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 1, 'Validating licenses in following packages:' );
+				expect( consoleInfoMock ).toHaveBeenNthCalledWith( 2, ' - project-root-package' );
+				expect( consoleErrorMock ).toHaveBeenCalledTimes( 2 );
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 1,
+					'\n❌ Following packages include copyright overrides that are not valid. Please update them:\n'
+				);
+				expect( consoleErrorMock ).toHaveBeenNthCalledWith( 2, [
+					'project-root-package:',
+					' - helperUtilTool: the override is for version 12.0.0, but 12.34.56 is installed. Check the license and update the override.',
+					''
+				].join( '\n' ) );
+
+				expect( writeFile ).toHaveBeenCalledTimes( 0 );
 			} );
 		} );
 	} );
